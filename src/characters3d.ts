@@ -214,7 +214,7 @@ export class Characters3DManager {
     this.prevIsSwinging = state.isSwinging;
   }
 
-  public render(cam: CameraViewport): void {
+  public render(cam: CameraViewport, shakeOffset?: { x: number; y: number }): void {
     if (!this.isReady) return;
 
     if (this.lastW !== cam.cssWidth || this.lastH !== cam.cssHeight || this.lastDpr !== cam.dpr) {
@@ -227,10 +227,13 @@ export class Characters3DManager {
       this.updateDressingRoomBatter(cam);
     }
 
-    this.camera.left = cam.worldLeft;
-    this.camera.right = cam.worldLeft + cam.visibleWorldWidth;
-    this.camera.top = CONFIG.world.height - cam.worldTop;
-    this.camera.bottom = -cam.worldTop;
+    const sx = (shakeOffset?.x || 0) / cam.scale;
+    const sy = (shakeOffset?.y || 0) / cam.scale;
+
+    this.camera.left = cam.worldLeft - sx;
+    this.camera.right = cam.worldLeft + cam.visibleWorldWidth - sx;
+    this.camera.top = CONFIG.world.height - cam.worldTop + sy;
+    this.camera.bottom = -cam.worldTop + sy;
     this.camera.updateProjectionMatrix();
 
     this.renderer.render(this.scene, this.camera);

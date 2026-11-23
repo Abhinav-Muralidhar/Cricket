@@ -11,6 +11,7 @@ import { drawHUD, drawWorldDebug, drawRotatePhoneOverlay } from './hud.ts';
 import { drawGullyBadge } from './title-hud.ts';
 import type { GameState } from './types.ts';
 import type { Characters3DManager } from './characters3d.ts';
+import { updateAndGetCameraShake } from './camera-shake.ts';
 
 // Re-export camera so existing imports from './render.ts' still work
 export { computeCamera } from './camera.ts';
@@ -197,7 +198,11 @@ export function renderGame(
   }
 
   // 1. Layer 1: 2D Background
-  bgCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, -cam.worldLeft * cam.dpr * cam.scale, -cam.worldTop * cam.dpr * cam.scale);
+  const shake = updateAndGetCameraShake();
+  const tx = (-cam.worldLeft * cam.scale + shake.x) * cam.dpr;
+  const ty = (-cam.worldTop * cam.scale + shake.y) * cam.dpr;
+
+  bgCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, tx, ty);
   drawBackground(bgCtx, cam);
 
   // Hold in atmospheric loading screen while 3D characters initialize
@@ -209,11 +214,11 @@ export function renderGame(
 
   // 2. Layer 2: 3D Characters via Three.js
   if (CONFIG.use3DCharacters && characters3D) {
-    characters3D.render(cam);
+    characters3D.render(cam, shake);
   }
 
   // 3. Layer 3: 2D dynamic effects, wickets, ball, and optional 2D fallback rigs
-  hudCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, -cam.worldLeft * cam.dpr * cam.scale, -cam.worldTop * cam.dpr * cam.scale);
+  hudCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, tx, ty);
   if (state.state === 'TITLE') {
     drawBackground(hudCtx, cam);
   } else {

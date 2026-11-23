@@ -11,6 +11,7 @@ import { triggerMilestoneIfCrossed, updateMilestone } from './milestone.ts';
 import { createBallRng, selectDelivery, calculateBallSpeed, calculateEffectiveSweetSpot, logDeliveryDebug, DELIVERY_PROFILES } from './deliveries.ts';
 import { isTouchDevice } from './pwa.ts';
 import { isFirstGuideDone } from './settings.ts';
+import { triggerCameraShake } from './camera-shake.ts';
 export { createRig, createBatterRig, createBowlerRig, createInitialState } from './state-init.ts';
 
 export function triggerGameOver(state: GameState): void { state.state = 'GAME_OVER'; playGameOverSadJingle(); }
@@ -82,6 +83,7 @@ export function handlePlayerSwing(state: GameState): void {
   if (result.outcome !== 'MISS') {
     const isBig = result.outcome === 'SIX';
     const isMedium = result.outcome === 'FOUR' || result.outcome === 'THREE' || result.outcome === 'TWO';
+    if (isBig) triggerCameraShake(0.4, 5);
     playBatHit(isBig ? 'PERFECT' : isMedium ? 'GOOD' : 'EDGED');
     state.lastResult = result;
     setupHitTrajectory(state.ball, result.outcome, result.timingRating);
@@ -183,6 +185,7 @@ export function updateGame(state: GameState, dt: number): void {
           state.batterRig.expression = 'wince'; state.bowlerRig.expression = 'smile';
           state.squashX = 0.92; state.squashY = 1.12; state.state = 'RESULT';
           state.batterAnimator.play(BATTER_CLIPS.bowledReaction, true);
+          triggerCameraShake(state.lives <= 0 ? 1.0 : 0.85, state.lives <= 0 ? 16 : 12);
         }
       }
       break;
@@ -218,6 +221,12 @@ export function updateGame(state: GameState, dt: number): void {
           const o = state.lastResult?.outcome;
           if (o === 'CAR_GLASS') { playGlassBreak(); playCarAlarm(); }
           else if (o === 'WINDOW') playGlassBreak();
+
+          if (state.lives <= 0) triggerCameraShake(1.0, 16);
+          else if (o === 'CAR_GLASS' || o === 'WINDOW') triggerCameraShake(0.95, 14);
+          else if (o === 'AC_UNIT' || o === 'SCOOTER') triggerCameraShake(0.85, 12);
+          else if (o === 'NEWSPAPER') triggerCameraShake(0.7, 9);
+          else if (o === 'SIX') triggerCameraShake(0.8, 11);
         }
       }
       break;
