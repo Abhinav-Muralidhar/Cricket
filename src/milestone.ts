@@ -7,6 +7,7 @@ import { EASINGS } from './animation.ts';
 import { playMilestoneFanfare } from './audio.ts';
 import type { GameState, MilestonePopupState, ConfettiParticle } from './types.ts';
 import type { CameraViewport } from './render.ts';
+import { BRAND, drawArcadePlate, drawArcadeRibbon, drawArcadeButton } from './theme.ts';
 
 const CONFETTI_COLORS = ['#FDE047', '#38BDF8', '#4ADE80', '#F43F5E', '#A855F7', '#FB923C', '#FFFFFF'];
 const batterPosterImg = typeof Image !== 'undefined' ? new Image() : null;
@@ -155,10 +156,8 @@ export function drawMilestonePopup(ctx: CanvasRenderingContext2D, state: GameSta
   glow.addColorStop(0, 'rgba(251, 191, 36, 0.32)'); glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
   ctx.fillStyle = glow; ctx.fillRect(-cardW, -cardH, cardW * 2, cardH * 2);
 
-  // Glassmorphic panel
-  ctx.fillStyle = 'rgba(18, 20, 28, 0.95)';
-  ctx.beginPath(); ctx.roundRect(cardX, cardY, cardW, cardH, 20); ctx.fill();
-  ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Riveted Arcade Panel
+  drawArcadePlate(ctx, { x: cardX, y: cardY, w: cardW, h: cardH }, 16, BRAND.surfaceModal, BRAND.goldBorder);
 
   // 4. Batter Poster on left
   const bH = 232, bW = Math.round(bH * (175 / 345));
@@ -177,42 +176,34 @@ export function drawMilestonePopup(ctx: CanvasRenderingContext2D, state: GameSta
   const rightX = bX + bW + 16, rightW = cardX + cardW - 16 - rightX;
   const contentCX = rightX + rightW / 2;
 
-  // Top unlock badge
-  const badgeW = Math.min(180, rightW - 10), badgeH = 24, badgeY = cardY + 20;
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.20)';
-  ctx.beginPath(); ctx.roundRect(contentCX - badgeW / 2, badgeY, badgeW, badgeH, 12); ctx.fill();
-  ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FDE047'; ctx.font = 'bold 11px system-ui, Roboto, sans-serif';
-  ctx.fillText('🏆 MILESTONE UNLOCKED', contentCX, badgeY + badgeH / 2);
+  // Top unlock ribbon
+  const badgeW = Math.min(180, rightW - 10), badgeH = 22, badgeY = cardY + 20;
+  drawArcadeRibbon(ctx, contentCX, badgeY, badgeW, badgeH, '★ MILESTONE UNLOCKED ★', BRAND.crimson, BRAND.gold, BRAND.goldLight);
 
-  // Main Milestone Title (e.g. HALF CENTURY!)
+  // Main Milestone Title
   const titleSz = rightW < 220 ? 24 : 30;
   ctx.font = `italic 900 ${titleSz}px system-ui, Roboto, sans-serif`;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(popup.title, contentCX, cardY + 76);
+  ctx.fillStyle = BRAND.white;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(popup.title, contentCX, cardY + 74);
 
   // Runs & balls faced tag: e.g. 50 RUNS [18] • BAT RAISED
-  ctx.font = '800 13px monospace'; ctx.fillStyle = '#38BDF8';
-  ctx.fillText(popup.tag, contentCX, cardY + 108);
+  ctx.font = "800 13px monospace"; ctx.fillStyle = BRAND.cyan;
+  ctx.fillText(popup.tag, contentCX, cardY + 104);
 
   // Flavor Subtitle
   const subSz = rightW < 220 ? 11 : 12;
-  ctx.font = `500 ${subSz}px system-ui, Roboto, sans-serif`; ctx.fillStyle = '#CBD5E1';
-  ctx.fillText(popup.subtitle, contentCX, cardY + 134);
+  ctx.font = `500 ${subSz}px system-ui, Roboto, sans-serif`; ctx.fillStyle = BRAND.cream;
+  ctx.fillText(popup.subtitle, contentCX, cardY + 130);
 
   // Action Button: "CONTINUE INNINGS ▶"
-  const btnW = Math.min(196, rightW - 16), btnH = 36, btnY = cardY + 172;
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
-  ctx.beginPath(); ctx.roundRect(contentCX - btnW / 2, btnY, btnW, btnH, 18); ctx.fill();
-  ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#FEF08A'; ctx.font = 'bold 12px system-ui, Roboto, sans-serif';
-  ctx.fillText('CONTINUE INNINGS ▶', contentCX, btnY + btnH / 2);
+  const btnW = Math.min(196, rightW - 16), btnH = 36, btnY = cardY + 168;
+  drawArcadeButton(ctx, { x: contentCX - btnW / 2, y: btnY, w: btnW, h: btnH }, 'CONTINUE INNINGS ▶', 'gold', 12);
 
   // Auto-dismiss countdown bar
   const progress = Math.max(0, 1 - popup.timer / popup.duration);
   const barW = (cardW - 32) * progress;
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+  ctx.fillStyle = BRAND.gold;
   ctx.fillRect(-barW / 2, cardY + cardH - 5, barW, 2.5);
 
   ctx.restore();

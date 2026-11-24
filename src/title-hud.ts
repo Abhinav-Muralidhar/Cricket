@@ -2,7 +2,7 @@
  * title-hud.ts - Start screen character overlay, bespoke Gully Cricket badge, and rules modal.
  */
 import type { CameraViewport } from './render.ts';
-import { drawThemedIconButton, type ButtonRect } from './share.ts';
+import { BRAND, drawArcadePlate, drawArcadeButton as drawThemedIconButton, type ButtonRect } from './theme.ts';
 
 const titleCharsImg = typeof Image !== 'undefined' ? new Image() : null;
 if (titleCharsImg) titleCharsImg.src = '/title-chars.png';
@@ -160,34 +160,37 @@ export function drawTitleHUD(ctx: CanvasRenderingContext2D, cam: CameraViewport)
     ctx.fillStyle = 'rgba(10, 8, 14, 0.75)';
     ctx.fillRect(0, 0, cam.cssWidth, cam.cssHeight);
     const c = l.card;
-    ctx.fillStyle = 'rgba(24, 20, 24, 0.96)';
-    ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 16); ctx.fill();
-    ctx.strokeStyle = '#C98F2B'; ctx.lineWidth = 2; ctx.stroke();
+    drawArcadePlate(ctx, c, 16, BRAND.surfaceModal, BRAND.goldBorder);
 
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#FBBF24'; ctx.font = '900 18px system-ui, sans-serif';
+    ctx.fillStyle = BRAND.goldBright; ctx.font = "900 18px 'Outfit', system-ui, sans-serif";
     ctx.fillText('HOW TO PLAY', cx, c.y + 32);
 
-    ctx.fillStyle = '#94A3B8'; ctx.font = 'bold 16px monospace';
-    ctx.fillText('✕', l.closeBtn.x + l.closeBtn.w / 2, l.closeBtn.y + l.closeBtn.h / 2 + 5);
+    // Circular close button badge
+    const cbx = l.closeBtn.x + l.closeBtn.w / 2, cby = l.closeBtn.y + l.closeBtn.h / 2;
+    ctx.fillStyle = 'rgba(8, 16, 28, 0.85)';
+    ctx.beginPath(); ctx.arc(cbx, cby, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = BRAND.slate; ctx.font = 'bold 14px monospace'; ctx.textBaseline = 'middle';
+    ctx.fillText('✕', cbx, cby);
 
-    ctx.fillStyle = '#38BDF8'; ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText('Tap screen or press Space to hit the ball!', cx, c.y + 66);
-    ctx.fillStyle = '#CBD5E1'; ctx.font = '500 11px system-ui, sans-serif';
-    ctx.fillText('Time your swing when the ball reaches the sweet spot.', cx, c.y + 84);
+    ctx.fillStyle = BRAND.cyan; ctx.font = "bold 13px 'Outfit', system-ui, sans-serif";
+    ctx.fillText('Tap screen or press Space to hit the ball!', cx, c.y + 64);
+    ctx.fillStyle = BRAND.slate; ctx.font = "500 11px 'Outfit', system-ui, sans-serif";
+    ctx.fillText('Time your swing when the ball reaches the sweet spot.', cx, c.y + 82);
 
     const spW = c.w - 32, spH = 68, spX = c.x + 16, spY = c.y + 98;
-    ctx.fillStyle = 'rgba(15, 12, 10, 0.78)';
+    ctx.fillStyle = 'rgba(8, 18, 34, 0.88)';
     ctx.beginPath(); ctx.roundRect(spX, spY, spW, spH, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(242, 193, 78, 0.3)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; ctx.lineWidth = 1; ctx.stroke();
 
-    ctx.textBaseline = 'middle'; ctx.fillStyle = '#F59E0B'; ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textBaseline = 'middle'; ctx.fillStyle = BRAND.gold; ctx.font = "bold 11px 'Outfit', system-ui, sans-serif";
     ctx.fillText('STREET RULES', cx, spY + 16);
-    ctx.fillStyle = '#F5E9CF'; ctx.font = '500 12px system-ui, sans-serif';
+    ctx.fillStyle = BRAND.cream; ctx.font = "500 12px 'Outfit', system-ui, sans-serif";
     ctx.fillText('Hitting cars or windows loses ball (-1 Life)', cx, spY + 36);
     ctx.fillText('3 Lives total • Clean bowled = OUT!', cx, spY + 52);
 
-    ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#94A3B8'; ctx.font = 'italic 11px system-ui, sans-serif';
+    ctx.textBaseline = 'alphabetic'; ctx.fillStyle = BRAND.slate; ctx.font = "italic 11px 'Outfit', system-ui, sans-serif";
     ctx.fillText('Tap anywhere to dismiss', cx, c.y + 198);
   }
 }

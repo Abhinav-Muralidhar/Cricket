@@ -66,15 +66,13 @@ export function handlePlayerSwing(state: GameState): void {
   if (state.isPortrait || state.guideActive || state.settingsOpen || state.profileOpen || state.milestonePopup?.active) return;
   if (state.state === 'TITLE' || state.state === 'GAME_OVER') return;
   if (state.state === 'RESULT') {
-    if (state.lives <= 0) {
-      if (state.resultTimer >= 1.5) triggerGameOver(state);
-    } else startNewDelivery(state);
+    if (state.lives <= 0) { if (state.resultTimer >= 1.5) triggerGameOver(state); }
+    else startNewDelivery(state);
     return;
   }
   if (state.state !== 'BOWLING' || !state.isBallReleased || state.hasSwungThisBall) return;
 
-  state.hasSwungThisBall = true;
-  state.isSwinging = true;
+  state.hasSwungThisBall = true; state.isSwinging = true;
   state.batterAnimator.play(BATTER_CLIPS.swing, true);
 
   const offsetPx = state.ball.x - state.effectiveSweetSpotX;
@@ -103,9 +101,8 @@ export function handlePlayerSwing(state: GameState): void {
 
 export function cycleBatterPreviewClip(state: GameState): void {
   const clips = [BATTER_CLIPS.idle, BATTER_CLIPS.backlift, BATTER_CLIPS.swing, BATTER_CLIPS.followThrough, BATTER_CLIPS.bowledReaction];
-  const nextIdx = (clips.findIndex((c) => c.name === state.previewClipName) + 1) % clips.length;
-  state.previewClipName = clips[nextIdx].name;
-  state.batterAnimator.play(clips[nextIdx], true);
+  const next = clips[(clips.findIndex((c) => c.name === state.previewClipName) + 1) % clips.length];
+  state.previewClipName = next.name; state.batterAnimator.play(next, true);
 }
 
 export function updateGame(state: GameState, dt: number): void {
@@ -219,8 +216,7 @@ export function updateGame(state: GameState, dt: number): void {
           state.lives = Math.max(0, state.lives - (state.lastResult?.livesLost || 0));
           triggerMilestoneIfCrossed(state, prevScore);
           const o = state.lastResult?.outcome;
-          if (o === 'CAR_GLASS') { playGlassBreak(); playCarAlarm(); }
-          else if (o === 'WINDOW') playGlassBreak();
+          if (o === 'CAR_GLASS') { playGlassBreak(); playCarAlarm(); } else if (o === 'WINDOW') playGlassBreak();
 
           if (state.lives <= 0) triggerCameraShake(1.0, 16);
           else if (o === 'CAR_GLASS' || o === 'WINDOW') triggerCameraShake(0.95, 14);
@@ -244,10 +240,7 @@ export function updateGame(state: GameState, dt: number): void {
       break;
     }
     case 'GAME_OVER': {
-      if (state.lastResult?.outcome === 'BOWLED') {
-        state.resultTimer += delta;
-        stepBowledPhysics(state, delta);
-      }
+      if (state.lastResult?.outcome === 'BOWLED') { state.resultTimer += delta; stepBowledPhysics(state, delta); }
       break;
     }
     case 'TITLE': break;
