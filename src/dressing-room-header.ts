@@ -13,90 +13,93 @@ export function createIdentityCard(
 ): HTMLElement {
   const card = document.createElement('div');
   card.className = 'dr-id-card';
+  let isEditing = false;
 
-  // 1. Name Input Box
-  const nameBox = document.createElement('div');
-  nameBox.className = 'dr-id-field dr-name-field';
+  const renderContent = () => {
+    card.innerHTML = '';
+    if (!isEditing) {
+      // Clean, un-editable banner view with small edit button
+      const banner = document.createElement('div');
+      banner.className = 'dr-banner-view';
+      banner.innerHTML = `
+        <div class="dr-banner-player">
+          <span class="dr-banner-num">#${p.jerseyNumber}</span>
+          <span class="dr-banner-divider">★</span>
+          <span class="dr-banner-name">${p.name || 'PLAYER'}</span>
+        </div>`;
+      const editBtn = document.createElement('button');
+      editBtn.className = 'dr-banner-edit-btn';
+      editBtn.innerHTML = `Edit`;
+      editBtn.setAttribute('aria-label', 'Edit name and jersey number');
+      editBtn.onclick = () => { isEditing = true; renderContent(); };
+      banner.appendChild(editBtn);
+      card.appendChild(banner);
+    } else {
+      // Inline edit form with done button
+      const editWrap = document.createElement('div');
+      editWrap.className = 'dr-banner-edit-wrap';
 
-  const nameLbl = document.createElement('label');
-  nameLbl.className = 'dr-field-label';
-  nameLbl.textContent = 'BATTER NAME';
-  nameBox.appendChild(nameLbl);
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'dr-input dr-name-input';
+      nameInput.value = p.name;
+      nameInput.maxLength = 12;
+      nameInput.spellcheck = false;
+      nameInput.autocomplete = 'off';
+      nameInput.setAttribute('aria-label', 'Batter name');
+      nameInput.oninput = () => {
+        p.name = nameInput.value.replace(/[^\w\s-]/gi, '').slice(0, 12).toUpperCase();
+        onFieldChange('name', p.name || 'PLAYER');
+      };
+      nameInput.onblur = () => {
+        if (!nameInput.value.trim()) { p.name = 'PLAYER'; nameInput.value = 'PLAYER'; onFieldChange('name', 'PLAYER'); }
+      };
 
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.className = 'dr-input dr-name-input';
-  nameInput.value = p.name;
-  nameInput.maxLength = 12;
-  nameInput.spellcheck = false;
-  nameInput.autocomplete = 'off';
-  nameInput.setAttribute('aria-label', 'Batter name');
+      const numWrap = document.createElement('div');
+      numWrap.className = 'dr-num-wrap';
+      numWrap.innerHTML = `<span class="dr-num-prefix">#</span>`;
+      const numInput = document.createElement('input');
+      numInput.type = 'text';
+      numInput.inputMode = 'numeric';
+      numInput.maxLength = 2;
+      numInput.className = 'dr-input dr-num-input';
+      numInput.value = String(p.jerseyNumber);
+      numInput.setAttribute('aria-label', 'Jersey number');
+      numInput.oninput = () => {
+        const clean = numInput.value.replace(/\D/g, '').slice(0, 2);
+        numInput.value = clean;
+        const n = parseInt(clean, 10);
+        if (!isNaN(n) && n >= 0 && n <= 99) { p.jerseyNumber = n; onFieldChange('num', n); }
+      };
+      numInput.onblur = () => {
+        if (!numInput.value || parseInt(numInput.value, 10) === 0) {
+          numInput.value = '1'; p.jerseyNumber = 1; onFieldChange('num', 1);
+        }
+      };
+      numWrap.appendChild(numInput);
 
-  nameInput.oninput = () => {
-    const clean = nameInput.value.replace(/[^\w\s-]/gi, '').slice(0, 12);
-    p.name = clean.toUpperCase();
-    onFieldChange('name', p.name || 'PLAYER');
-  };
-  nameInput.onblur = () => {
-    if (!nameInput.value.trim()) {
-      p.name = 'PLAYER';
-      nameInput.value = 'PLAYER';
-      onFieldChange('name', 'PLAYER');
+      const doneBtn = document.createElement('button');
+      doneBtn.className = 'dr-banner-done-btn';
+      doneBtn.textContent = 'DONE';
+      doneBtn.onclick = () => { isEditing = false; renderContent(); };
+
+      editWrap.appendChild(nameInput);
+      editWrap.appendChild(numWrap);
+      editWrap.appendChild(doneBtn);
+      card.appendChild(editWrap);
+      setTimeout(() => nameInput.focus(), 50);
     }
+
+    // Modal Close Button
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'dr-close-btn';
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', 'Close and discard changes');
+    closeBtn.onclick = onCancel;
+    card.appendChild(closeBtn);
   };
-  nameBox.appendChild(nameInput);
-  card.appendChild(nameBox);
 
-  // 2. Jersey Number Box
-  const numBox = document.createElement('div');
-  numBox.className = 'dr-id-field dr-num-field';
-
-  const numLbl = document.createElement('label');
-  numLbl.className = 'dr-field-label';
-  numLbl.textContent = 'NO.';
-  numBox.appendChild(numLbl);
-
-  const numWrap = document.createElement('div');
-  numWrap.className = 'dr-num-wrap';
-  numWrap.innerHTML = `<span class="dr-num-prefix">#</span>`;
-
-  const numInput = document.createElement('input');
-  numInput.type = 'text';
-  numInput.inputMode = 'numeric';
-  numInput.pattern = '[0-9]*';
-  numInput.maxLength = 2;
-  numInput.className = 'dr-input dr-num-input';
-  numInput.value = String(p.jerseyNumber);
-  numInput.setAttribute('aria-label', 'Jersey number');
-
-  numInput.oninput = () => {
-    const clean = numInput.value.replace(/\D/g, '').slice(0, 2);
-    numInput.value = clean;
-    const n = parseInt(clean, 10);
-    if (!isNaN(n) && n >= 0 && n <= 99) {
-      p.jerseyNumber = n;
-      onFieldChange('num', n);
-    }
-  };
-  numInput.onblur = () => {
-    if (!numInput.value || parseInt(numInput.value, 10) === 0) {
-      numInput.value = '1';
-      p.jerseyNumber = 1;
-      onFieldChange('num', 1);
-    }
-  };
-  numWrap.appendChild(numInput);
-  numBox.appendChild(numWrap);
-  card.appendChild(numBox);
-
-  // 3. Close Button
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'dr-close-btn';
-  closeBtn.textContent = '✕';
-  closeBtn.setAttribute('aria-label', 'Close and discard changes');
-  closeBtn.onclick = onCancel;
-  card.appendChild(closeBtn);
-
+  renderContent();
   return card;
 }
 

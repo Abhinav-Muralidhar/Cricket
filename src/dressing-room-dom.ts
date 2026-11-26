@@ -24,8 +24,6 @@ export class DressingRoomDOM {
   public overlay: HTMLElement;
   public stage: HTMLElement;
   public panel: HTMLElement;
-  private plateNum!: HTMLElement;
-  private plateName!: HTMLElement;
   private cbs: DressingRoomDOMCallbacks;
   private currentProfile: BatterProfile = { ...DEFAULT_PROFILE };
   private activeCategory: CategoryKey = 'jersey';
@@ -63,13 +61,8 @@ export class DressingRoomDOM {
 
   private buildStageContent(): void {
     this.stage.innerHTML = `
-      <div class="dr-floating-plate" aria-live="polite">
-        <span class="dr-plate-num">#1</span><span class="dr-plate-divider">|</span><span class="dr-plate-name">PLAYER</span>
-      </div>
       <div class="dr-stage-shadow" aria-hidden="true"></div>
       <div class="dr-hero-hint" aria-hidden="true">DRAG TO ROTATE • TAP TO SWING</div>`;
-    this.plateNum = this.stage.querySelector('.dr-plate-num') as HTMLElement;
-    this.plateName = this.stage.querySelector('.dr-plate-name') as HTMLElement;
   }
 
   private setupStageEvents(): void {
@@ -111,7 +104,6 @@ export class DressingRoomDOM {
   public render(): void {
     const p = this.currentProfile;
     this.panel.innerHTML = '';
-    this.updatePlate(p.name, p.jerseyNumber);
 
     const stack = document.createElement('div');
     stack.className = 'dr-panel-stack';
@@ -120,7 +112,6 @@ export class DressingRoomDOM {
     stack.appendChild(createIdentityCard(
       p,
       () => {
-        this.updatePlate(p.name, p.jerseyNumber);
         this.cbs.onProfileChange(this.currentProfile);
       },
       () => this.cbs.onCancel()
@@ -193,14 +184,13 @@ export class DressingRoomDOM {
 
     const shufIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="16" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`;
     const resetIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`;
-    const playIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
 
     footer.appendChild(btn('dr-btn-shuffle', `${shufIcon}<span>SHUFFLE</span>`, 'Shuffle outfit', () => this.shuffle()));
     footer.appendChild(btn('dr-btn-reset', `${resetIcon}<span>RESET</span>`, 'Reset outfit', () => {
       Object.assign(this.currentProfile, DEFAULT_PROFILE);
       this.notify();
     }));
-    footer.appendChild(btn('dr-btn-save', `${playIcon}<span>SAVE & PLAY</span>`, 'Save profile and play game', () => this.cbs.onSaveAndPlay()));
+    footer.appendChild(btn('dr-btn-save', `<span>SAVE & PLAY</span>`, 'Save profile and play game', () => this.cbs.onSaveAndPlay()));
 
     return footer;
   }
@@ -228,11 +218,6 @@ export class DressingRoomDOM {
     p.sneakersIndex = Math.floor(Math.random() * SNEAKER_PRESETS.length);
     p.batIndex = Math.floor(Math.random() * BAT_PRESETS.length);
     this.notify();
-  }
-
-  private updatePlate(name: string, num: number): void {
-    if (this.plateNum) this.plateNum.textContent = `#${num}`;
-    if (this.plateName) this.plateName.textContent = name;
   }
 
   private notify(): void {
