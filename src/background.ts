@@ -130,9 +130,12 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
   drawSky(ctx);
   ctx.restore();
 
-  // 3. Wires overlay on top of sky elements (so clouds & birds pass BEHIND the wires)
+  // 3. Wires overlay on top of sky elements (with slight softness so it doesn't distract from ball)
   if (wiresImage && wiresImage.complete && wiresImage.naturalWidth) {
+    ctx.save();
+    ctx.globalAlpha = 0.88;
     ctx.drawImage(wiresImage, drawX, drawY, drawW, drawH);
+    ctx.restore();
   }
 
   // 4. Parked vehicles (if enabled)
@@ -140,5 +143,59 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
     drawParkedCar(ctx, CONFIG.layout.car.x, CONFIG.layout.car.y);
     drawParkedScooter(ctx, CONFIG.layout.scooter.x, CONFIG.layout.scooter.y);
   }
+
+  // 5. Realistic Atmosphere: Volumetric Sunbeam & Cinematic Contrast
+  drawAtmosphericGrading(ctx, cam, drawX, drawW);
+
+  ctx.restore();
+}
+
+function drawAtmosphericGrading(
+  ctx: CanvasRenderingContext2D,
+  cam: CameraViewport,
+  drawX: number,
+  drawW: number
+): void {
+  const visW = cam.visibleWorldWidth;
+  const visH = CONFIG.world.height;
+  const left = cam.worldLeft;
+
+  ctx.save();
+
+  // a) Noticeable Volumetric Sunbeam (God Ray) streaming down from between buildings
+  const beamOriginX = drawX + drawW * 0.28;
+  const beamOriginY = 0;
+  const rayGrad = ctx.createLinearGradient(beamOriginX, beamOriginY, beamOriginX + 380, visH);
+  rayGrad.addColorStop(0, 'rgba(254, 240, 138, 0.20)');
+  rayGrad.addColorStop(0.45, 'rgba(251, 191, 36, 0.10)');
+  rayGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+
+  ctx.fillStyle = rayGrad;
+  ctx.beginPath();
+  ctx.moveTo(beamOriginX - 40, beamOriginY);
+  ctx.lineTo(beamOriginX + 110, beamOriginY);
+  ctx.lineTo(beamOriginX + 540, visH);
+  ctx.lineTo(beamOriginX + 220, visH);
+  ctx.closePath();
+  ctx.fill();
+
+  // b) Warm golden-hour sunlight wash across the lower playing lane
+  const streetGrad = ctx.createLinearGradient(0, visH * 0.48, 0, visH);
+  streetGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
+  streetGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.08)');
+  streetGrad.addColorStop(1, 'rgba(217, 119, 6, 0.12)');
+  ctx.fillStyle = streetGrad;
+  ctx.fillRect(left, visH * 0.48, visW, visH * 0.52);
+
+  // c) Edge vignette focusing eyes on the pitch & action
+  const vigGrad = ctx.createRadialGradient(
+    left + visW * 0.5, visH * 0.65, visW * 0.35,
+    left + visW * 0.5, visH * 0.65, visW * 0.78
+  );
+  vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vigGrad.addColorStop(1, 'rgba(8, 14, 26, 0.22)');
+  ctx.fillStyle = vigGrad;
+  ctx.fillRect(left, 0, visW, visH);
+
   ctx.restore();
 }
