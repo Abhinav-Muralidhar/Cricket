@@ -10,6 +10,7 @@ import { CharacterController3D } from './character-controller.ts';
 import { BallRetrievalManager } from './ball-retrieval.ts';
 import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS } from './profile.ts';
 import { Characters3DDebugger } from './characters3d-debug.ts';
+import { BattingFootworkController } from './batting-strokes.ts';
 import type { CameraViewport } from './render.ts';
 import type { GameState } from './types.ts';
 
@@ -26,18 +27,14 @@ export class Characters3DManager {
   private prevIsSwinging = false;
   private bowlerRunStartX = 0;
   private ballRetrieval = new BallRetrievalManager();
+  private footwork = new BattingFootworkController();
   private dbg = new Characters3DDebugger();
   private lastW = 0;
   private lastH = 0;
   private lastDpr = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -53,7 +50,6 @@ export class Characters3DManager {
     const keyLight = new THREE.DirectionalLight(0xfff5ea, 1.2);
     keyLight.position.set(0, 300, 400);
     this.scene.add(keyLight);
-
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.75));
     this.init();
   }
@@ -76,9 +72,7 @@ export class Characters3DManager {
     const profile = getStoredProfile();
     const jerseyCol = JERSEY_PRESETS[profile.jerseyIndex]?.color || cols.batter;
     const batterInst = instantiateCharacter(jerseyCol, { withBat: true, withCap: false, modelType: 'batter' });
-    const batter = new CharacterController3D(batterInst, {
-      yaw: c3d.batter.yaw, scale: c3d.batter.scale, isLeftHanded: c3d.batter.isLeftHanded, isBatter: true,
-    });
+    const batter = new CharacterController3D(batterInst, { yaw: c3d.batter.yaw, scale: c3d.batter.scale, isLeftHanded: c3d.batter.isLeftHanded, isBatter: true });
     applyProfileTo3D(batter.group, profile);
     batter.setPosition(l.batter.x, l.batter.y, 0);
     batter.playStance();
@@ -148,23 +142,25 @@ export class Characters3DManager {
     batter.setYaw(batter.yaw + deltaYaw);
   }
 
-  public triggerBatterShot(): void {
+  public triggerBatterShot(outcome?: GameState['lastResult'] extends null ? never : any): void {
     const batter = this.characters.get('batter');
     if (!batter) return;
-    batter.playSwing(CONFIG.swingStartOffset, CONFIG.swingTimeScale);
+    const cfg = this.footwork.triggerStroke(outcome?.outcome, outcome?.timingRating);
+    batter.playSwing(cfg.startOffset, cfg.timeScale, cfg.clipName);
   }
 
   public update(dt: number, state: GameState): void {
     if (!this.isReady) return;
 
+    const batter = this.characters.get('batter');
     if (this.isDressingRoom) {
-      const batter = this.characters.get('batter');
       batter?.update(dt);
       const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!this.isDraggingBatter && !reduced) this.rotateBatter(dt * 0.4);
       return;
     }
 
+    if (batter) this.footwork.update(dt, batter.group);
     this.characters.forEach((char) => char.update(dt));
     this.syncGameState(state);
     this.ballRetrieval.update(dt, state, this.characters);
@@ -178,8 +174,15 @@ export class Characters3DManager {
     const f3 = this.characters.get('fielder3');
 
     if (state.state === 'BOWLING') {
-      if (this.prevStateKind !== 'BOWLING') { bowler?.playRun(); batter?.playStance(); }
-      if (!state.isSwinging && batter && batter.currentActionName !== 'battingStance' && batter.currentActionName !== 'swing') batter.playStance();
+      if (this.prevStateKind !== 'BOWLING') {
+        bowler?.playRun();
+        batter?.playStance();
+        this.footwork.resetFootwork();
+      }
+      if (!state.isSwinging && batter && batter.currentActionName !== 'battingStance' && batter.currentActionName !== 'swing') {
+        batter.playStance();
+        this.footwork.resetFootwork();
+      }
       if (state.bowlerPhase === 'RUN_UP' && bowler) {
         const t = Math.min(1, state.bowlerTimer / 0.55);
         bowler.setPosition(this.bowlerRunStartX + (CONFIG.layout.bowler.x - this.bowlerRunStartX) * t, CONFIG.layout.bowler.y, 0);
@@ -191,7 +194,10 @@ export class Characters3DManager {
       bowler?.setPosition(CONFIG.layout.bowler.x, CONFIG.layout.bowler.y, 0); bowler?.playIdle(false);
     }
 
-    if (state.isSwinging && !this.prevIsSwinging) batter?.playSwing(CONFIG.swingStartOffset, CONFIG.swingTimeScale);
+    if (state.isSwinging && !this.prevIsSwinging) {
+      const cfg = this.footwork.triggerStroke(state.lastResult?.outcome, state.lastResult?.timingRating);
+      batter?.playSwing(cfg.startOffset, cfg.timeScale, cfg.clipName);
+    }
 
     if ((state.state === 'RESULT' || state.state === 'GAME_OVER') && state.lastResult && this.prevStateKind !== 'RESULT' && this.prevStateKind !== 'GAME_OVER') {
       const outcome = state.lastResult.outcome;
@@ -223,13 +229,9 @@ export class Characters3DManager {
       this.renderer.setSize(cam.cssWidth, cam.cssHeight, false);
     }
 
-    if (this.isDressingRoom) {
-      this.updateDressingRoomBatter(cam);
-    }
+    if (this.isDressingRoom) this.updateDressingRoomBatter(cam);
 
-    const sx = (shakeOffset?.x || 0) / cam.scale;
-    const sy = (shakeOffset?.y || 0) / cam.scale;
-
+    const sx = (shakeOffset?.x || 0) / cam.scale, sy = (shakeOffset?.y || 0) / cam.scale;
     this.camera.left = cam.worldLeft - sx;
     this.camera.right = cam.worldLeft + cam.visibleWorldWidth - sx;
     this.camera.top = CONFIG.world.height - cam.worldTop + sy;

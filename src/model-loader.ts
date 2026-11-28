@@ -16,6 +16,7 @@ import {
 } from './toon-material.ts';
 import { CONFIG } from './config.ts';
 import { createJerseyBackBadge } from './profile.ts';
+import { registerCustomBattingClips } from './batting-strokes.ts';
 
 export interface LoadedCharacterInstance {
   group: THREE.Group;
@@ -162,6 +163,7 @@ export async function load3DAssets(onProgress?: (ratio: number) => void): Promis
       stanceTracks.push(new TrackCtor(track.name, times, values));
     }
     animationClips.set('battingStance', new THREE.AnimationClip('battingStance', 2.4, stanceTracks));
+    registerCustomBattingClips(swingClip, animationClips);
   }
 
   isLoaded = true; isLoading = false;

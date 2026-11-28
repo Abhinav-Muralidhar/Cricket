@@ -163,12 +163,18 @@ export class CharacterController3D {
     });
   }
 
-  public playSwing(startTime = CONFIG.swingStartOffset, timeScale = CONFIG.swingTimeScale, onFinished?: () => void): void {
-    this.playClip('swing', {
+  public playSwing(
+    startTime = CONFIG.swingStartOffset,
+    timeScale = CONFIG.swingTimeScale,
+    clipName = 'swing',
+    onFinished?: () => void
+  ): void {
+    const targetClip = this.instance.actions.has(clipName) ? clipName : 'swing';
+    this.playClip(targetClip, {
       loop: false,
       startTime,
       timeScale,
-      crossFadeDuration: 0.01,
+      crossFadeDuration: 0.04,
       onFinished: () => {
         this.playIdle(false);
         if (onFinished) onFinished();
