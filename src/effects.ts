@@ -5,9 +5,14 @@
 import { CONFIG, PALETTE } from './config.ts';
 import type { GameState } from './types.ts';
 
-/** Renders hazard impact effects: sparks, cracks, and car indicators */
+/** Renders hazard impact effects: sparks, cracks, bat impact shockwave, and car indicators */
 export function drawDynamicEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
-  // Only show impact effects after ball arrives at the target (RESULT state)
+  // 1. Bat-ball impact shockwave immediately upon contact (HIT state)
+  if (state.state === 'HIT' && state.lastResult) {
+    drawBatImpactShockwave(ctx, state);
+  }
+
+  // 2. Hazard target impact effects after ball arrives (RESULT state)
   if (state.state !== 'RESULT') return;
   const res = state.lastResult;
   if (!res) return;
@@ -17,6 +22,48 @@ export function drawDynamicEffects(ctx: CanvasRenderingContext2D, state: GameSta
   drawCarHit(ctx, res, t);
   drawAcSparks(ctx, res, t);
   drawNewspaperFlutter(ctx, res, t);
+}
+
+/** Draws an authentic athletic bat-on-ball shockwave, golden sparks & impact flash */
+function drawBatImpactShockwave(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const p = state.ball.arcProgress || 0;
+  if (p > 0.28) return; // Flash lasts first 280ms of trajectory
+  const bx = state.ball.x, by = state.ball.y;
+  const tNorm = p / 0.28;
+  const alpha = Math.max(0, 1 - tNorm);
+  const ringRadius = 14 + tNorm * 55;
+
+  ctx.save();
+  // Expanding shockwave ring
+  ctx.beginPath();
+  ctx.arc(bx, by, ringRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(255, 235, 170, ${(alpha * 0.85).toFixed(3)})`;
+  ctx.lineWidth = Math.max(1, 3.5 * (1 - tNorm));
+  ctx.stroke();
+
+  // Core impact flash burst
+  if (tNorm < 0.35) {
+    const flashAlpha = (1 - tNorm / 0.35) * 0.9;
+    ctx.beginPath();
+    ctx.arc(bx, by, 18 * (1 - tNorm), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha.toFixed(2)})`;
+    ctx.fill();
+  }
+
+  // Golden wood sparks spraying in shot direction
+  const isSix = state.lastResult?.outcome === 'SIX';
+  const sparkCount = isSix ? 8 : 5;
+  for (let i = 0; i < sparkCount; i++) {
+    const angle = -0.4 + (i / sparkCount) * 1.2 + tNorm * 0.5;
+    const dist = 10 + tNorm * (isSix ? 85 : 55);
+    const sx = bx + Math.cos(angle) * dist;
+    const sy = by + Math.sin(angle) * dist * 0.7;
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(0.8, 2.5 * alpha), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(251, 191, 36, ${alpha.toFixed(2)})`;
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawWindowBreak(ctx: CanvasRenderingContext2D, res: NonNullable<GameState['lastResult']>, t: number): void {

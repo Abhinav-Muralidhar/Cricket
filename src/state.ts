@@ -79,14 +79,13 @@ export function handlePlayerSwing(state: GameState): void {
   const result = evaluateTiming(offsetPx, state.currentBallSpeed, isTouchDevice());
 
   if (result.outcome !== 'MISS') {
-    const isBig = result.outcome === 'SIX';
-    const isMedium = result.outcome === 'FOUR' || result.outcome === 'THREE' || result.outcome === 'TWO';
-    if (isBig) triggerCameraShake(0.4, 5);
+    const isBig = result.outcome === 'SIX', isMedium = result.outcome === 'FOUR' || result.outcome === 'THREE' || result.outcome === 'TWO';
+    triggerCameraShake(isBig ? 0.35 : isMedium ? 0.22 : 0.12, isBig ? 6 : isMedium ? 3.5 : 2);
     playBatHit(isBig ? 'PERFECT' : isMedium ? 'GOOD' : 'EDGED');
     state.lastResult = result;
     setupHitTrajectory(state.ball, result.outcome, result.timingRating);
     state.state = 'HIT';
-    state.squashX = 1.18; state.squashY = 0.84;
+    state.squashX = isBig ? 1.35 : 1.22; state.squashY = isBig ? 0.72 : 0.82;
 
     const isSad = isBig || isMedium || result.outcome === 'EDGE';
     state.batterRig.expression = isSad ? 'smile' : (result.outcome === 'SINGLE' || result.outcome === 'DOT') ? 'neutral' : 'shout';
