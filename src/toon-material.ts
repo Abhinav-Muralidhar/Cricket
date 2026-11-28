@@ -50,7 +50,7 @@ export function createToonMaterial(color: string | number, map?: THREE.Texture |
       '#include <dithering_fragment>',
       `
       #include <dithering_fragment>
-      // Hand-drawn flat cel shading (matte finish, no glossiness)
+      // Hand-drawn flat cel shading with soft matte fabric finish (zero gloss)
       vec3 geomNormal = normalize(vNormal);
       vec3 fixedLightDir = normalize(vec3(-0.7, 0.4, 0.6));
       float NdotL = dot(geomNormal, fixedLightDir);
@@ -58,26 +58,22 @@ export function createToonMaterial(color: string | number, map?: THREE.Texture |
       vec3 shadowTint = vec3(42.0 / 255.0, 31.0 / 255.0, 45.0 / 255.0); // #2A1F2D
       vec3 baseCol = gl_FragColor.rgb;
 
-      // Enhanced sports broadcast cel shading with authentic golden sunset rim
-      vec3 shadowBand = mix(baseCol * 0.65, shadowTint, 0.28);
-      vec3 litBand = baseCol * 1.06; // Rich, vivid character tone under stadium lighting
+      // Soft natural cel shading without plastic glossiness
+      vec3 shadowBand = mix(baseCol * 0.72, shadowTint, 0.16);
+      vec3 litBand = baseCol * 1.02;
 
       float stepLit = smoothstep(-0.02, 0.08, NdotL);
       vec3 toonShading = mix(shadowBand, litBand, stepLit);
 
-      // Distinct golden sunward rim lighting on shoulders and hair
+      // Subtle, gentle ambient rim wrap along silhouette edges
       vec3 viewDir = normalize(vViewPosition);
       float NdotV = clamp(1.0 - max(dot(geomNormal, viewDir), 0.0), 0.0, 1.0);
-      float fresnel = pow(NdotV, 2.5);
+      float fresnel = pow(NdotV, 3.5);
       float sunEdge = max(dot(geomNormal, fixedLightDir), 0.0);
-      float rim = fresnel * (sunEdge * 0.75 + 0.25) * 0.45;
-      vec3 rimCol = vec3(1.0, 0.88, 0.55); // Radiant sunset gold
+      float rim = fresnel * (sunEdge * 0.6 + 0.4) * 0.14;
+      vec3 rimCol = vec3(1.0, 0.94, 0.84); // Soft warm ambient bounce
 
-      // Specular glint on willow bat & helmet
-      vec3 halfVector = normalize(fixedLightDir + viewDir);
-      float spec = pow(max(dot(geomNormal, halfVector), 0.0), 18.0) * 0.25 * stepLit;
-
-      gl_FragColor.rgb = toonShading + rimCol * rim + vec3(spec);
+      gl_FragColor.rgb = toonShading + rimCol * rim;
       `
     );
   };

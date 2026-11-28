@@ -11,8 +11,6 @@ export type BattingStroke = 'DRIVE' | 'LOFT' | 'CUT' | 'PULL' | 'DEFENSIVE';
 export interface StrokeConfig {
   stroke: BattingStroke;
   clipName: string;
-  footworkX: number;
-  footworkZ: number;
   pitchTilt: number;
   rollLean: number;
   timeScale: number;
@@ -25,10 +23,8 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
     return {
       stroke: 'LOFT',
       clipName: 'shotSix',
-      footworkX: 20,
-      footworkZ: 5,
-      pitchTilt: -0.22,
-      rollLean: 0.16,
+      pitchTilt: -0.14,
+      rollLean: 0.10,
       timeScale: 2.1,
       startOffset: 0.0,
       label: 'LOFTED MAXIMUM',
@@ -40,10 +36,8 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
       return {
         stroke: 'DRIVE',
         clipName: 'shotDrive',
-        footworkX: 28,
-        footworkZ: 2,
-        pitchTilt: 0.24,
-        rollLean: -0.15,
+        pitchTilt: 0.15,
+        rollLean: -0.10,
         timeScale: 2.0,
         startOffset: 0.0,
         label: 'COVER DRIVE',
@@ -52,10 +46,8 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
     return {
       stroke: 'CUT',
       clipName: 'shotCut',
-      footworkX: -16,
-      footworkZ: -8,
-      pitchTilt: -0.10,
-      rollLean: 0.28,
+      pitchTilt: -0.08,
+      rollLean: 0.18,
       timeScale: 2.2,
       startOffset: 0.0,
       label: 'SQUARE CUT',
@@ -66,10 +58,8 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
     return {
       stroke: 'PULL',
       clipName: 'shotCut',
-      footworkX: -14,
-      footworkZ: 8,
-      pitchTilt: -0.12,
-      rollLean: -0.20,
+      pitchTilt: -0.09,
+      rollLean: -0.12,
       timeScale: 2.1,
       startOffset: 0.0,
       label: 'BACK-FOOT PULL',
@@ -80,9 +70,7 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
     return {
       stroke: 'DEFENSIVE',
       clipName: 'shotDefend',
-      footworkX: 12,
-      footworkZ: 0,
-      pitchTilt: 0.14,
+      pitchTilt: 0.10,
       rollLean: 0.0,
       timeScale: 1.8,
       startOffset: 0.0,
@@ -93,10 +81,8 @@ export function determineStroke(outcome?: OutcomeType, timing?: TimingRating): S
   return {
     stroke: 'DRIVE',
     clipName: 'shotDrive',
-    footworkX: 18,
-    footworkZ: 2,
-    pitchTilt: 0.16,
-    rollLean: 0.06,
+    pitchTilt: 0.12,
+    rollLean: 0.04,
     timeScale: CONFIG.swingTimeScale,
     startOffset: 0.0,
     label: 'CLASSIC STROKE',
@@ -126,39 +112,28 @@ export function registerCustomBattingClips(
 }
 
 export class BattingFootworkController {
-  private currentOffsetX = 0;
-  private currentOffsetZ = 0;
-  private targetOffsetX = 0;
-  private targetOffsetZ = 0;
   private targetTorsoRot = new THREE.Euler();
   private currentTorsoRot = new THREE.Euler();
   private activeStroke: StrokeConfig = determineStroke();
 
   public triggerStroke(outcome?: OutcomeType, timing?: TimingRating): StrokeConfig {
     this.activeStroke = determineStroke(outcome, timing);
-    this.targetOffsetX = this.activeStroke.footworkX;
-    this.targetOffsetZ = this.activeStroke.footworkZ;
     this.targetTorsoRot.set(this.activeStroke.pitchTilt, 0, this.activeStroke.rollLean);
     return this.activeStroke;
   }
 
   public resetFootwork(): void {
-    this.targetOffsetX = 0;
-    this.targetOffsetZ = 0;
     this.targetTorsoRot.set(0, 0, 0);
   }
 
   public update(dt: number, batterGroup: THREE.Group): void {
     const lerpRate = 9.0 * dt;
-    this.currentOffsetX += (this.targetOffsetX - this.currentOffsetX) * lerpRate;
-    this.currentOffsetZ += (this.targetOffsetZ - this.currentOffsetZ) * lerpRate;
 
-    // Apply smooth footwork displacement onto root
-    const origX = CONFIG.layout.batter.x;
-    batterGroup.position.x = origX + this.currentOffsetX;
-    batterGroup.position.z = this.currentOffsetZ;
+    // Batter feet remain firmly planted on the crease — no root translation/sliding!
+    batterGroup.position.x = CONFIG.layout.batter.x;
+    batterGroup.position.z = 0;
 
-    // Smooth torso lean adjustments
+    // Smooth subtle torso tilt during follow-through
     this.currentTorsoRot.x += (this.targetTorsoRot.x - this.currentTorsoRot.x) * lerpRate;
     this.currentTorsoRot.z += (this.targetTorsoRot.z - this.currentTorsoRot.z) * lerpRate;
 
