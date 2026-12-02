@@ -54,19 +54,24 @@ export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState, cam: Ca
   const rightPad = Math.max(18, insets.right + 12), botPad = Math.max(20, insets.bottom + 12);
 
   if (state.state !== 'TITLE' && state.state !== 'GAME_OVER') {
-    const bestScore = Math.max(state.score, getStoredBestScore());
-    const pillX = leftPad, pillY = topPad, pillW = 340, pillH = 44, cyPill = pillY + pillH / 2;
-    ctx.fillStyle = 'rgba(26, 24, 28, 0.85)'; ctx.beginPath(); ctx.roundRect(pillX, pillY, pillW, pillH, 22); ctx.fill();
-    ctx.strokeStyle = 'rgba(242, 193, 78, 0.38)'; ctx.lineWidth = 1.5; ctx.stroke();
+    const storedBest = getStoredBestScore();
+    const isNewBest = storedBest > 0 && state.score > storedBest;
+    const bestScore = Math.max(state.score, storedBest);
+    const pillX = leftPad, pillY = topPad, pillW = isNewBest ? 356 : 340, pillH = 44, cyPill = pillY + pillH / 2;
+    const div2X = isNewBest ? pillX + 210 : pillX + 194;
+    ctx.fillStyle = isNewBest ? 'rgba(34, 28, 22, 0.90)' : 'rgba(26, 24, 28, 0.85)';
+    ctx.beginPath(); ctx.roundRect(pillX, pillY, pillW, pillH, 22); ctx.fill();
+    ctx.strokeStyle = isNewBest ? 'rgba(251, 191, 36, 0.78)' : 'rgba(242, 193, 78, 0.38)'; ctx.lineWidth = isNewBest ? 2 : 1.5; ctx.stroke();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 12px monospace';
     ctx.fillStyle = BRAND.cream; ctx.fillText(`RUNS ${state.score} [${state.ballCount}]`, pillX + 14, cyPill);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(pillX + 112, pillY + 11); ctx.lineTo(pillX + 112, pillY + pillH - 11); ctx.stroke();
-    ctx.fillStyle = '#FBBF24'; ctx.fillText(`BEST ${bestScore}`, pillX + 122, cyPill);
-    ctx.beginPath(); ctx.moveTo(pillX + 194, pillY + 11); ctx.lineTo(pillX + 194, pillY + pillH - 11); ctx.stroke();
-    ctx.fillStyle = BRAND.cream; ctx.fillText('LIVES', pillX + 204, cyPill);
+    ctx.fillStyle = isNewBest ? '#FDE68A' : '#FBBF24';
+    ctx.fillText(isNewBest ? `★ BEST ${bestScore}` : `BEST ${bestScore}`, pillX + 122, cyPill);
+    ctx.beginPath(); ctx.moveTo(div2X, pillY + 11); ctx.lineTo(div2X, pillY + pillH - 11); ctx.stroke();
+    ctx.fillStyle = BRAND.cream; ctx.fillText('LIVES', div2X + 10, cyPill);
     for (let i = 0; i < CONFIG.gameplay.initialLives; i++) {
-      const bx = pillX + 256 + i * 18, alive = i < state.lives;
+      const bx = div2X + 62 + i * 18, alive = i < state.lives;
       ctx.beginPath(); ctx.arc(bx, cyPill, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = alive ? '#D62828' : 'rgba(100, 100, 100, 0.35)'; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = alive ? '#FDE68A' : 'rgba(150, 150, 150, 0.25)'; ctx.stroke();
