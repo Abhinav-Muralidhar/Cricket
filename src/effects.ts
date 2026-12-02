@@ -7,6 +7,11 @@ import type { GameState } from './types.ts';
 
 /** Renders hazard impact effects: sparks, cracks, bat impact shockwave, and car indicators */
 export function drawDynamicEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+  // 0. Pitch bounce chalk/dust ring on asphalt
+  if ((state.state === 'BOWLING' || state.state === 'HIT') && state.ball.bounceSpot && (state.ball.bounceAge ?? 1) < 0.45) {
+    drawBouncePuff(ctx, state.ball.bounceSpot.x, state.ball.bounceSpot.y, state.ball.bounceAge || 0);
+  }
+
   // 1. Bat-ball impact shockwave immediately upon contact (HIT state)
   if (state.state === 'HIT' && state.lastResult) {
     drawBatImpactShockwave(ctx, state);
@@ -61,6 +66,29 @@ function drawBatImpactShockwave(ctx: CanvasRenderingContext2D, state: GameState)
     ctx.beginPath();
     ctx.arc(sx, sy, Math.max(0.8, 2.5 * alpha), 0, Math.PI * 2);
     ctx.fillStyle = `rgba(251, 191, 36, ${alpha.toFixed(2)})`;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Subtle chalk/dust ripple on the street asphalt where the delivery pitches */
+function drawBouncePuff(ctx: CanvasRenderingContext2D, x: number, y: number, age: number): void {
+  const t = Math.min(1, age / 0.45);
+  const alpha = (1 - t) * 0.55;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, 7 + t * 22, 2.5 + t * 6.5, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(245, 238, 220, ${alpha.toFixed(3)})`;
+  ctx.lineWidth = Math.max(0.8, 2 * (1 - t));
+  ctx.stroke();
+
+  for (let i = 0; i < 4; i++) {
+    const dir = i < 2 ? -1 : 1;
+    const sx = x + dir * (5 + t * (12 + (i % 2) * 8));
+    const sy = y - Math.sin(t * Math.PI) * (5 + (i % 2) * 4);
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(0.6, 1.8 * (1 - t)), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(235, 225, 200, ${(alpha * 0.85).toFixed(3)})`;
     ctx.fill();
   }
   ctx.restore();

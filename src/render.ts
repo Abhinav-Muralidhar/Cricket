@@ -74,69 +74,68 @@ function drawWickets(ctx: CanvasRenderingContext2D, state: GameState): void {
 
 function drawBall(ctx: CanvasRenderingContext2D, state: GameState): void {
   const { ball } = state;
-  if (!state.isBallReleased && state.state !== 'HIT' && state.state !== 'RESULT') return;
+  if (!state.isBallReleased && state.state !== 'HIT' && state.state !== 'RESULT' && state.state !== 'GAME_OVER') return;
+  const outcome = state.lastResult?.outcome;
+  if ((state.state === 'RESULT' || state.state === 'GAME_OVER') && (outcome === 'WINDOW' || outcome === 'SIX')) return;
 
   ctx.save();
 
-  // 1. Dynamic ground drop shadow on asphalt (removed when stopped)
-  const isBowledMoving = state.state === 'RESULT' && state.lastResult?.outcome === 'BOWLED' && (Math.abs(ball.vx || 0) > 5 || Math.abs(ball.vy || 0) > 5);
-  const isMoving = state.state === 'BOWLING' || (state.state === 'HIT' && (ball.arcProgress || 0) < 1.0) || isBowledMoving;
-
-  if (isMoving) {
-    const asphaltY = 690;
-    const heightAboveGround = Math.max(0, asphaltY - ball.y);
-    const shadowScale = Math.max(0.4, 1.0 - heightAboveGround * 0.0028);
-    const shadowAlpha = Math.max(0.08, 0.38 - heightAboveGround * 0.0016);
+  // 1. Dynamic ground & contact shadow (keeps resting ball physically anchored on asphalt)
+  const r = ball.radius;
+  const groundPlaneY = state.state === 'BOWLING' ? CONFIG.ball.bounceY : Math.max(CONFIG.street.groundY, ball.y + r);
+  const height = Math.max(0, groundPlaneY - (ball.y + r));
+  const shadowScale = Math.max(0.38, 1.0 - height * 0.0028);
+  const outerAlpha = Math.max(0.08, 0.28 - height * 0.0012);
+  ctx.beginPath();
+  ctx.ellipse(ball.x, groundPlaneY + 0.5, r * 1.85 * shadowScale, r * 0.62 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(0, 0, 0, ${outerAlpha.toFixed(3)})`;
+  ctx.fill();
+  if (height < 14) {
+    const contactAlpha = (1 - height / 14) * 0.48;
     ctx.beginPath();
-    ctx.ellipse(ball.x, asphaltY, ball.radius * 1.8 * shadowScale, ball.radius * 0.6 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha.toFixed(3)})`;
+    ctx.ellipse(ball.x, groundPlaneY - 0.3, r * 1.05, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(0, 0, 0, ${contactAlpha.toFixed(3)})`;
     ctx.fill();
   }
 
-  // 2. High-speed projectile motion trail
-  if (ball.trail && ball.trail.length > 1) {
+  // 2. High-speed projectile motion trail (only while actively flying/bowling)
+  const showTrail = state.state === 'BOWLING' || (state.state === 'HIT' && (ball.arcProgress || 0) < 1.0);
+  if (showTrail && ball.trail && ball.trail.length > 1) {
     for (let i = 0; i < ball.trail.length - 1; i++) {
-      const p1 = ball.trail[i];
-      const p2 = ball.trail[i + 1];
-      const progress = (i + 1) / ball.trail.length;
-      const alpha = progress * 0.45;
-
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      const p1 = ball.trail[i], p2 = ball.trail[i + 1];
+      const progress = (i + 1) / ball.trail.length, alpha = progress * 0.45;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
       ctx.strokeStyle = `rgba(214, 40, 40, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = ball.radius * 2 * progress;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      ctx.lineWidth = ball.radius * 2 * progress; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
       ctx.strokeStyle = `rgba(255, 230, 190, ${(alpha * 0.7).toFixed(3)})`;
-      ctx.lineWidth = ball.radius * 0.7 * progress;
-      ctx.stroke();
+      ctx.lineWidth = ball.radius * 0.7 * progress; ctx.stroke();
     }
   }
 
-  // 3. Crisp cricket ball sphere
-  ctx.beginPath();
-  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-  ctx.fillStyle = PALETTE.ball;
-  ctx.fill();
+  // 3. Shaded leather cricket ball with spinning double-stitched seam
+  ctx.save();
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(ball.x - r * 0.3, ball.y - r * 0.35, r * 0.1, ball.x, ball.y, r);
+  grad.addColorStop(0, '#EE4B3E'); grad.addColorStop(0.55, PALETTE.ball); grad.addColorStop(1, '#7A1114');
+  ctx.fillStyle = grad; ctx.fill(); ctx.clip();
 
-  // White stitched seam arc
-  ctx.beginPath();
-  ctx.arc(ball.x, ball.y, ball.radius, -0.7, 0.7);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.lineWidth = 1.3;
-  ctx.stroke();
+  ctx.translate(ball.x, ball.y);
+  ctx.rotate(ball.spinAngle || 0);
+  ctx.strokeStyle = 'rgba(55, 8, 10, 0.55)'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-1.2, -r - 1); ctx.quadraticCurveTo(2.4, 0, -1.2, r + 1); ctx.stroke();
+  ctx.strokeStyle = '#FFFDF5'; ctx.lineWidth = 0.85; ctx.setLineDash([1.6, 1.3]);
+  for (const dx of [-0.75, 0.75]) {
+    ctx.beginPath(); ctx.moveTo(-1.2 + dx, -r - 1); ctx.quadraticCurveTo(2.4 + dx, 0, -1.2 + dx, r + 1); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
 
-  // Ink outline
-  ctx.beginPath();
-  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-  ctx.strokeStyle = PALETTE.outlines;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  // Subtle leather sheen + crisp ink outline
+  ctx.fillStyle = 'rgba(255, 240, 235, 0.36)';
+  ctx.beginPath(); ctx.ellipse(ball.x - r * 0.32, ball.y - r * 0.36, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+  ctx.strokeStyle = PALETTE.outlines; ctx.lineWidth = 1.5; ctx.stroke();
 
   ctx.restore();
 }

@@ -83,6 +83,9 @@ export interface BallState {
   radius: number;
   active: boolean;
   bounced: boolean;
+  spinAngle?: number;
+  bounceSpot?: Vector2D;
+  bounceAge?: number;
   target?: Vector2D;
   arcProgress?: number;
   startPos?: Vector2D;

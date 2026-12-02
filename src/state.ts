@@ -18,14 +18,16 @@ export function triggerGameOver(state: GameState): void { state.state = 'GAME_OV
 
 function stepBowledPhysics(state: GameState, delta: number): void {
   const groundY = CONFIG.street.groundY - state.ball.radius;
-  if (state.ball.y < groundY || Math.abs(state.ball.vy) > 10) {
-    state.ball.vy = (state.ball.vy || 0) + 980 * delta;
-    state.ball.y = Math.min(groundY, state.ball.y + state.ball.vy * delta);
-    state.ball.x += (state.ball.vx || 0) * delta;
-    if (state.ball.y >= groundY) {
-      state.ball.vy = Math.abs(state.ball.vy) < 25 ? 0 : -state.ball.vy * 0.35;
-      state.ball.vx *= 0.75;
-    }
+  const moving = state.ball.y < groundY || Math.abs(state.ball.vy) > 10 || Math.abs(state.ball.vx) > 4;
+  if (!moving) return;
+  state.ball.vy = (state.ball.vy || 0) + 980 * delta;
+  state.ball.y = Math.min(groundY, state.ball.y + state.ball.vy * delta);
+  state.ball.x += (state.ball.vx || 0) * delta;
+  state.ball.spinAngle = (state.ball.spinAngle || 0) + (state.ball.vx || 0) * delta * 0.14;
+  if (state.ball.y >= groundY) {
+    state.ball.vy = Math.abs(state.ball.vy) < 30 ? 0 : -state.ball.vy * 0.38;
+    state.ball.vx *= Math.pow(0.18, delta);
+    if (Math.abs(state.ball.vx) < 4) state.ball.vx = 0;
   }
 }
 
@@ -108,17 +110,12 @@ export function updateGame(state: GameState, dt: number): void {
   if (state.isPortrait || state.guideActive || state.settingsOpen || state.profileOpen) return;
   const delta = Math.min(dt, 0.05);
 
-  if (state.milestonePopup?.active) {
-    updateMilestone(state.milestonePopup, delta);
-    return;
-  }
+  if (state.milestonePopup?.active) { updateMilestone(state.milestonePopup, delta); return; }
 
   const rigs = [state.batterRig, state.bowlerRig, state.fielder1Rig, state.fielder2Rig, state.fielder3Rig];
   [state.batterAnimator, state.bowlerAnimator, state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a, i) => { a.update(delta); a.applyToRig(rigs[i]); });
-
   state.squashX += (1.0 - state.squashX) * Math.min(1, 10 * delta);
   state.squashY += (1.0 - state.squashY) * Math.min(1, 10 * delta);
-
   if (state.batterAnimator.clip?.name === 'swing' && state.batterAnimator.isFinished && !state.previewClipName) {
     state.batterAnimator.play(BATTER_CLIPS.followThrough);
   }
@@ -145,6 +142,8 @@ export function updateGame(state: GameState, dt: number): void {
 
       if (state.isBallReleased) {
         state.ball.x += state.ball.vx * delta;
+        state.ball.spinAngle = (state.ball.spinAngle || 0) - delta * state.currentBallSpeed * 0.028;
+        if (state.ball.bounceAge !== undefined) state.ball.bounceAge += delta;
         (state.ball.trail ??= []).push({ x: state.ball.x, y: state.ball.y });
         if (state.ball.trail.length > 8) state.ball.trail.shift();
 
@@ -159,6 +158,7 @@ export function updateGame(state: GameState, dt: number): void {
         } else if (state.ball.x > bounceX) {
           state.ball.y = releaseY + Math.max(0, Math.min(1, (releaseX - state.ball.x) / (releaseX - bounceX))) * (CONFIG.ball.bounceY - state.ball.radius - releaseY);
         } else {
+          if (!state.ball.bounced) { state.ball.bounceSpot = { x: bounceX, y: CONFIG.ball.bounceY }; state.ball.bounceAge = 0; }
           state.ball.bounced = true;
           state.ball.y = (CONFIG.ball.bounceY - state.ball.radius) + Math.max(0, Math.min(1, (bounceX - state.ball.x) / (bounceX - batSweetX))) * (batSweetY - (CONFIG.ball.bounceY - state.ball.radius));
         }
@@ -177,7 +177,7 @@ export function updateGame(state: GameState, dt: number): void {
             timingOffsetMs: Math.round(((state.ball.x - state.effectiveSweetSpotX) / state.currentBallSpeed) * 1000),
             description: 'BOWLED! BALL LOST (-1)', runsScored: 0, livesLost: 1, isWindowBroken: false, isScooterHit: false,
           };
-          state.ball.active = false; state.ball.vx = 45; state.ball.vy = -120;
+          state.ball.active = false; state.ball.vx = 45; state.ball.vy = -120; state.ball.trail = [];
           state.batterRig.expression = 'wince'; state.bowlerRig.expression = 'smile';
           state.squashX = 0.92; state.squashY = 1.12; state.state = 'RESULT';
           state.batterAnimator.play(BATTER_CLIPS.bowledReaction, true);
@@ -190,6 +190,8 @@ export function updateGame(state: GameState, dt: number): void {
     case 'HIT': {
       if (state.ball.target && state.ball.startPos) {
         state.ball.arcProgress = (state.ball.arcProgress || 0) + delta / CONFIG.gameplay.hitFlightDurationSec;
+        state.ball.spinAngle = (state.ball.spinAngle || 0) + delta * 18;
+        if (state.ball.bounceAge !== undefined) state.ball.bounceAge += delta;
         const t = Math.min(1, state.ball.arcProgress);
         state.ball.x = state.ball.startPos.x + t * (state.ball.target.x - state.ball.startPos.x);
         const groundHits = ['FOUR', 'THREE', 'TWO', 'SINGLE', 'DOT', 'EDGE'];
@@ -207,7 +209,7 @@ export function updateGame(state: GameState, dt: number): void {
         (state.ball.trail ??= []).push({ x: state.ball.x, y: state.ball.y });
         if (state.ball.trail.length > 8) state.ball.trail.shift();
         if (t >= 1) {
-          state.state = 'RESULT'; state.ballCount++;
+          state.state = 'RESULT'; state.ballCount++; state.ball.trail = [];
           const prevScore = state.score;
           state.score += state.lastResult?.runsScored || 0;
           if (state.lastResult?.outcome === 'SIX') state.sixes++;
@@ -216,12 +218,10 @@ export function updateGame(state: GameState, dt: number): void {
           triggerMilestoneIfCrossed(state, prevScore);
           const o = state.lastResult?.outcome;
           if (o === 'CAR_GLASS') { playGlassBreak(); playCarAlarm(); } else if (o === 'WINDOW') playGlassBreak();
-
-          if (state.lives <= 0) triggerCameraShake(1.0, 16);
-          else if (o === 'CAR_GLASS' || o === 'WINDOW') triggerCameraShake(0.95, 14);
-          else if (o === 'AC_UNIT' || o === 'SCOOTER') triggerCameraShake(0.85, 12);
-          else if (o === 'NEWSPAPER') triggerCameraShake(0.7, 9);
-          else if (o === 'SIX') triggerCameraShake(0.8, 11);
+          if (o === 'WINDOW' || o === 'SIX') state.ball.active = false;
+          else if (o === 'CAR_GLASS' || o === 'AC_UNIT' || o === 'NEWSPAPER' || o === 'SCOOTER') { state.ball.vx = o === 'SCOOTER' ? 65 : -55; state.ball.vy = -70; }
+          const shake: Record<string, [number, number]> = { CAR_GLASS: [0.95, 14], WINDOW: [0.95, 14], AC_UNIT: [0.85, 12], SCOOTER: [0.85, 12], NEWSPAPER: [0.7, 9], SIX: [0.8, 11] };
+          if (state.lives <= 0) triggerCameraShake(1.0, 16); else if (o && shake[o]) triggerCameraShake(...shake[o]);
         }
       }
       break;
@@ -229,17 +229,18 @@ export function updateGame(state: GameState, dt: number): void {
 
     case 'RESULT': {
       state.resultTimer += delta;
-      if (state.lastResult?.outcome === 'BOWLED') stepBowledPhysics(state, delta);
+      const ro = state.lastResult?.outcome;
+      if (ro === 'BOWLED' || ro === 'CAR_GLASS' || ro === 'AC_UNIT' || ro === 'NEWSPAPER' || ro === 'SCOOTER') stepBowledPhysics(state, delta);
       if (state.milestonePopup?.active) updateMilestone(state.milestonePopup, delta);
       const pause = state.lives <= 0 ? 1.85 : CONFIG.gameplay.resultPauseDurationSec;
       if (state.resultTimer >= pause && !state.milestonePopup?.active && (!state.isWaitingForBall || state.resultTimer >= pause + 1.5)) {
-        if (state.lives <= 0) triggerGameOver(state);
-        else startNewDelivery(state);
+        if (state.lives <= 0) triggerGameOver(state); else startNewDelivery(state);
       }
       break;
     }
     case 'GAME_OVER': {
-      if (state.lastResult?.outcome === 'BOWLED') { state.resultTimer += delta; stepBowledPhysics(state, delta); }
+      const ro = state.lastResult?.outcome;
+      if (ro === 'BOWLED' || ro === 'CAR_GLASS' || ro === 'AC_UNIT' || ro === 'NEWSPAPER' || ro === 'SCOOTER') { state.resultTimer += delta; stepBowledPhysics(state, delta); }
       break;
     }
     case 'TITLE': break;
