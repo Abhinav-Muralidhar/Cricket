@@ -12,6 +12,18 @@ export interface SafeAreaInsets {
 
 let deferredInstallPrompt: any = null;
 const IOS_HINT_KEY = 'gully_ios_hint_dismissed';
+const PWA_INSTALLED_KEY = 'gully_pwa_installed';
+
+function readInstalledFlag(): boolean {
+  try { return localStorage.getItem(PWA_INSTALLED_KEY) === 'true'; } catch { return false; }
+}
+
+function writeInstalledFlag(installed: boolean): void {
+  try {
+    if (installed) localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+    else localStorage.removeItem(PWA_INSTALLED_KEY);
+  } catch { /* ignore storage errors */ }
+}
 
 export function isIOS(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
@@ -23,9 +35,23 @@ export function isIOS(): boolean {
 
 export function isStandalonePWA(): boolean {
   if (typeof window === 'undefined') return false;
-  const isMatchMedia = window.matchMedia?.('(display-mode: standalone)').matches;
-  const isNavigatorStandalone = (navigator as unknown as { standalone?: boolean }).standalone;
-  return !!(isMatchMedia || isNavigatorStandalone);
+  const isDomFullscreen = typeof document !== 'undefined' && !!document.fullscreenElement;
+  const isInstalledDisplay =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: minimal-ui)').matches ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
+    (!isDomFullscreen && window.matchMedia?.('(display-mode: fullscreen)').matches);
+  const isNavigatorStandalone = (navigator as unknown as { standalone?: boolean }).standalone === true;
+  const isAndroidTWA = typeof document !== 'undefined' && document.referrer.startsWith('android-app://');
+  return !!(isInstalledDisplay || isNavigatorStandalone || isAndroidTWA);
+}
+
+export function isAppInstalled(): boolean {
+  return isStandalonePWA() || readInstalledFlag();
+}
+
+export function shouldShowInstallButton(): boolean {
+  return !isAppInstalled();
 }
 
 export function getSafeAreaInsets(): SafeAreaInsets {
@@ -73,13 +99,17 @@ export function checkAndShowIOSHint(): void {
 }
 
 export function initPWA(): void {
+  if (isStandalonePWA()) writeInstalledFlag(true);
+
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    writeInstalledFlag(false);
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
+    writeInstalledFlag(true);
     console.log('[PWA] App successfully installed');
   });
 
@@ -89,7 +119,8 @@ export function initPWA(): void {
 export function promptPWAInstall(): void {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
-    deferredInstallPrompt.userChoice.then(() => {
+    deferredInstallPrompt.userChoice.then((choice: { outcome?: string }) => {
+      if (choice?.outcome === 'accepted') writeInstalledFlag(true);
       deferredInstallPrompt = null;
     }).catch(() => {
       deferredInstallPrompt = null;

@@ -1,4 +1,4 @@
-import { getSafeAreaInsets, isIOS } from './pwa.ts';
+import { getSafeAreaInsets, isIOS, shouldShowInstallButton } from './pwa.ts';
 
 export interface InputHandlers {
   onAction: () => void;
@@ -65,8 +65,8 @@ export class InputManager {
       if (this.handlers.onGameOverPointer?.(clientX, clientY)) return;
 
       if (this.handlers.isTitleOrGameOver?.()) {
-        const iw = 100, ih = 28, ix = rect.width - iw - rightPad, iy = rect.height - ih - botPad;
-        if (clientX >= ix - 10 && clientX <= ix + iw + 10 && clientY >= iy - 8 && clientY <= iy + ih + 10) {
+        const iw = 104, ih = 28, ix = rect.width - iw - rightPad, iy = rect.height - ih - botPad;
+        if (shouldShowInstallButton() && clientX >= ix - 10 && clientX <= ix + iw + 10 && clientY >= iy - 8 && clientY <= iy + ih + 10) {
           this.handlers.onInstallClick?.();
         } else if (clientX >= leftPad - 10 && clientX <= leftPad + 220 && clientY >= rect.height - botPad - 16 && clientY <= rect.height - botPad + 16) {
           this.handlers.onAuthorClick?.();
@@ -89,7 +89,7 @@ export class InputManager {
 
       const isFs = isTitleOrOver && showFs && clientX >= fsX - 6 && clientX <= fsX + 42 && clientY >= topPad - 6 && clientY <= topPad + 42;
       const isAuthor = isTitleOrOver && clientX >= leftPad - 10 && clientX <= leftPad + 200 && clientY >= rect.height - botPad - 14;
-      const isInstall = isTitleOrOver && clientX >= rect.width - 100 - rightPad - 10 && clientY >= rect.height - 28 - botPad - 6;
+      const isInstall = isTitleOrOver && shouldShowInstallButton() && clientX >= rect.width - 104 - rightPad - 10 && clientY >= rect.height - 28 - botPad - 6;
       const isOver = !!this.handlers.isGameOverHover?.(clientX, clientY);
       const isSet = !!this.handlers.isSettingsHover?.(clientX, clientY);
       const isGd = !!this.handlers.isGuideHover?.(clientX, clientY);

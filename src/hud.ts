@@ -3,7 +3,7 @@
  */
 import { CONFIG } from './config.ts';
 import { EASINGS } from './animation.ts';
-import { isStandalonePWA, isIOS, getSafeAreaInsets } from './pwa.ts';
+import { shouldShowInstallButton, isIOS, getSafeAreaInsets } from './pwa.ts';
 import type { GameState } from './types.ts';
 import type { CameraViewport } from './render.ts';
 import { drawGameOverHUD, getStoredBestScore } from './share.ts';
@@ -152,7 +152,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState, cam: Ca
     ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(245, 233, 207, 0.48)'; ctx.font = "500 12px system-ui, -apple-system, sans-serif";
     ctx.fillText('Developed by Abhinav M ↗', leftPad, cam.cssHeight - botPad);
 
-    if (!isStandalonePWA()) {
+    if (shouldShowInstallButton()) {
       const iw = 104, ih = 28, ix = cam.cssWidth - iw - rightPad, iy = cam.cssHeight - ih - botPad;
       ctx.fillStyle = BRAND.surfaceCard; ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 6); ctx.fill();
       ctx.strokeStyle = BRAND.gold; ctx.lineWidth = 1; ctx.stroke();
