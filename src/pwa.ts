@@ -10,7 +10,12 @@ export interface SafeAreaInsets {
   left: number;
 }
 
-let deferredInstallPrompt: any = null;
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 const IOS_HINT_KEY = 'gully_ios_hint_dismissed';
 const PWA_INSTALLED_KEY = 'gully_pwa_installed';
 
@@ -103,7 +108,7 @@ export function initPWA(): void {
 
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
-    deferredInstallPrompt = e;
+    deferredInstallPrompt = e as BeforeInstallPromptEvent;
     writeInstalledFlag(false);
   });
 
@@ -119,8 +124,8 @@ export function initPWA(): void {
 export function promptPWAInstall(): void {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
-    deferredInstallPrompt.userChoice.then((choice: { outcome?: string }) => {
-      if (choice?.outcome === 'accepted') writeInstalledFlag(true);
+    deferredInstallPrompt.userChoice.then((choice) => {
+      if (choice.outcome === 'accepted') writeInstalledFlag(true);
       deferredInstallPrompt = null;
     }).catch(() => {
       deferredInstallPrompt = null;

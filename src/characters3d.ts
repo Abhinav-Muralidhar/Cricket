@@ -12,7 +12,7 @@ import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS 
 import { Characters3DDebugger } from './characters3d-debug.ts';
 import { BattingFootworkController } from './batting-strokes.ts';
 import type { CameraViewport } from './render.ts';
-import type { GameState } from './types.ts';
+import type { DeliveryResult, GameState } from './types.ts';
 
 export class Characters3DManager {
   public renderer: THREE.WebGLRenderer;
@@ -142,7 +142,7 @@ export class Characters3DManager {
     batter.setYaw(batter.yaw + deltaYaw);
   }
 
-  public triggerBatterShot(outcome?: GameState['lastResult'] extends null ? never : any): void {
+  public triggerBatterShot(outcome?: DeliveryResult | null): void {
     const batter = this.characters.get('batter');
     if (!batter) return;
     const cfg = this.footwork.triggerStroke(outcome?.outcome, outcome?.timingRating);
