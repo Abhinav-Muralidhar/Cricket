@@ -22,6 +22,7 @@ export class Characters3DManager {
   public isReady = false;
   public isDressingRoom = false;
   public isDraggingBatter = false;
+  public shouldAutoRotate?: () => boolean;
   private prevStateKind = '';
   private prevBowlerPhase = '';
   private prevIsSwinging = false;
@@ -156,7 +157,8 @@ export class Characters3DManager {
     if (this.isDressingRoom) {
       batter?.update(dt);
       const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!this.isDraggingBatter && !reduced) this.rotateBatter(dt * 0.4);
+      const canRotate = this.shouldAutoRotate ? this.shouldAutoRotate() : !this.isDraggingBatter;
+      if (canRotate && !reduced) this.rotateBatter(dt * 0.4);
       return;
     }
 

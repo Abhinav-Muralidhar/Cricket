@@ -20,6 +20,7 @@ export class DressingRoom {
 
   constructor(characters3D: Characters3DManager, onPlayGame: () => void, onClose?: () => void) {
     this.c3d = characters3D;
+    this.c3d.shouldAutoRotate = () => this.isAutoRotateActive();
     this.onPlayGame = onPlayGame;
     this.onCloseCallback = onClose;
     this.threeCanvas = document.getElementById('three-canvas');
