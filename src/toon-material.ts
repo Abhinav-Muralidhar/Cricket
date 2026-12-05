@@ -40,10 +40,6 @@ export function createToonMaterial(color: string | number, map?: THREE.Texture |
     map: map ?? null,
     gradientMap: getSharedGradientMap(),
   });
-  const anyMat = mat as unknown as Record<string, unknown>;
-  anyMat.envMap = null;
-  anyMat.metalness = 0;
-  anyMat.roughness = 1.0;
 
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
