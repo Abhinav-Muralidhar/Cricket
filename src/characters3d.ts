@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { CONFIG } from './config.ts';
 import { load3DAssets, instantiateCharacter } from './model-loader.ts';
 import { CharacterController3D } from './character-controller.ts';
-import { BallRetrievalManager } from './ball-retrieval.ts';
 import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS } from './profile.ts';
 import { Characters3DDebugger } from './characters3d-debug.ts';
 import { BattingFootworkController } from './batting-strokes.ts';
@@ -30,7 +29,7 @@ export class Characters3DManager {
   private prevBowlerPhase = '';
   private prevIsSwinging = false;
   private bowlerRunStartX = 0;
-  private ballRetrieval = new BallRetrievalManager();
+  private loggedBowlerBone = false;
   private footwork = new BattingFootworkController();
   private dbg = new Characters3DDebugger();
   private lastW = 0;
@@ -109,7 +108,6 @@ export class Characters3DManager {
     const batter = this.characters.get('batter'), bowler = this.characters.get('bowler');
     if (!batter) return;
     if (bowler) bowler.group.visible = !active;
-    ['fielder1', 'fielder2', 'fielder3'].forEach((k) => { const f = this.characters.get(k); if (f) f.group.visible = !active; });
     if (active) {
       batter.group.visible = true; this.updateDressingRoomBatter(cam); batter.setYaw(0); batter.playIdle(true);
     } else {
@@ -162,15 +160,26 @@ export class Characters3DManager {
     if (batter) this.footwork.update(dt, batter.group);
     this.characters.forEach((char) => char.update(dt));
     this.syncGameState(state);
-    this.ballRetrieval.update(dt, state, this.characters);
+    this.attachBallToBowlerHand(state);
+  }
+
+  private attachBallToBowlerHand(state: GameState): void {
+    const bowler = this.characters.get('bowler');
+    if (state.state !== 'BOWLING' || state.isBallReleased || !bowler) return;
+    const handPos = bowler.getBone2DPosition('mixamorig:RightHand') || bowler.getBone2DPosition('RightHand');
+    if (!handPos) return;
+    if (!this.loggedBowlerBone) {
+      const bone = bowler.instance.group.getObjectByName('mixamorigRightHand') ||
+        bowler.instance.group.getObjectByName('mixamorig:RightHand');
+      console.log(`[3D] Attached ball to bowler bone: "${bone?.name ?? 'mixamorig:RightHand'}"`);
+      this.loggedBowlerBone = true;
+    }
+    state.ball.x = handPos.x; state.ball.y = handPos.y; state.ball.active = true;
   }
 
   private syncGameState(state: GameState): void {
     const batter = this.characters.get('batter');
     const bowler = this.characters.get('bowler');
-    const f1 = this.characters.get('fielder1');
-    const f2 = this.characters.get('fielder2');
-    const f3 = this.characters.get('fielder3');
 
     if (state.state === 'BOWLING') {
       if (this.prevStateKind !== 'BOWLING') {
@@ -201,17 +210,16 @@ export class Characters3DManager {
     if ((state.state === 'RESULT' || state.state === 'GAME_OVER') && state.lastResult && this.prevStateKind !== 'RESULT' && this.prevStateKind !== 'GAME_OVER') {
       const outcome = state.lastResult.outcome;
       if (state.milestonePopup?.active) {
-        batter?.playCheer(); f1?.playClap(); f2?.playClap(); f3?.playClap();
+        batter?.playCheer();
       } else if (outcome === 'MISS' || outcome === 'BOWLED') {
         batter?.playDefeated(); bowler?.playCheer();
       } else if (outcome === 'SIX' || outcome === 'FOUR') {
-        batter?.playCheer(); bowler?.playIdle(false); f1?.playClap(); f2?.playClap(); f3?.playClap();
+        batter?.playCheer(); bowler?.playIdle(false);
       } else if (outcome === 'WINDOW' || outcome === 'CAR_GLASS' || outcome === 'SCOOTER' || outcome === 'AC_UNIT' || outcome === 'NEWSPAPER') {
         batter?.playDefeated(); bowler?.playIdle(false);
       } else {
         batter?.playStance(); bowler?.playIdle(false);
       }
-      this.ballRetrieval.triggerRetrieval(state, this.characters);
     }
 
     this.prevStateKind = state.state;

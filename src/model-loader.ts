@@ -31,7 +31,8 @@ const characterModels = new Map<string, THREE.Group>();
 const animationClips = new Map<string, THREE.AnimationClip>();
 let isLoaded = false;
 let isLoading = false;
-let nativeModelHeight = 170;
+// Measured from the removed fielder.glb. Kept so batter/bowler scale is unchanged.
+const nativeModelHeight = 180.921208;
 
 export function is3DAssetsLoaded(): boolean {
   return isLoaded;
@@ -94,13 +95,12 @@ export async function load3DAssets(onProgress?: (ratio: number) => void): Promis
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   let finished = 0;
-  const updateProgress = () => { finished++; onProgress?.(finished / 4); };
+  const updateProgress = () => { finished++; onProgress?.(finished / 3); };
 
   try {
-    const [batterGltf, bowlerGltf, fielderGltf, animsGltf] = await Promise.all([
+    const [batterGltf, bowlerGltf, animsGltf] = await Promise.all([
       loader.loadAsync('/models/batter.glb').then((g) => { updateProgress(); return g; }),
       loader.loadAsync('/models/bowler.glb').then((g) => { updateProgress(); return g; }),
-      loader.loadAsync('/models/fielder.glb').then((g) => { updateProgress(); return g; }),
       loader.loadAsync('/models/anims.glb').then((g) => { updateProgress(); return g; }),
     ]);
 
@@ -109,16 +109,11 @@ export async function load3DAssets(onProgress?: (ratio: number) => void): Promis
     };
     cleanBones(batterGltf.scene);
     cleanBones(bowlerGltf.scene);
-    cleanBones(fielderGltf.scene);
 
     characterModels.set('batter', batterGltf.scene);
     characterModels.set('bowler', bowlerGltf.scene);
-    characterModels.set('fielder', fielderGltf.scene);
-    characterModels.set('default', fielderGltf.scene);
-    baseCharacterModel = fielderGltf.scene;
-
-    const box = new THREE.Box3().setFromObject(fielderGltf.scene);
-    nativeModelHeight = Math.max(1, box.max.y - box.min.y);
+    characterModels.set('default', bowlerGltf.scene);
+    baseCharacterModel = bowlerGltf.scene;
 
     for (const origClip of animsGltf.animations) {
       let clip = origClip.clone();
@@ -164,7 +159,7 @@ export async function load3DAssets(onProgress?: (ratio: number) => void): Promis
 
 export function instantiateCharacter(
   color: string | number,
-  options: { withBat?: boolean; withCap?: boolean; modelType?: 'batter' | 'bowler' | 'fielder' } = {}
+  options: { withBat?: boolean; withCap?: boolean; modelType?: 'batter' | 'bowler' } = {}
 ): LoadedCharacterInstance {
   const model = (options.modelType && characterModels.get(options.modelType)) || baseCharacterModel;
   if (!model) throw new Error('[3D Loader] Model not loaded');
