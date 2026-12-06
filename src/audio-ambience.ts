@@ -7,6 +7,14 @@
 import { getAudioContext, getDestination, isAudioMuted } from './audio.ts';
 
 let isRunning = false;
+let birdTimer: ReturnType<typeof setTimeout> | null = null;
+let hornTimer: ReturnType<typeof setTimeout> | null = null;
+let visBound = false;
+
+function clearAmbienceTimers(): void {
+  if (birdTimer !== null) { clearTimeout(birdTimer); birdTimer = null; }
+  if (hornTimer !== null) { clearTimeout(hornTimer); hornTimer = null; }
+}
 
 // 1. Bird species generators
 function playSparrow(ac: AudioContext, dest: AudioNode, now: number, vol: number): void {
@@ -133,11 +141,12 @@ function playTruckHorn(ac: AudioContext, dest: AudioNode, now: number, vol: numb
 }
 
 // 3. Ambience orchestrator loop
-export function startAmbienceEngine(): void {
-  if (isRunning) return;
-  isRunning = true;
+function scheduleAmbienceTimers(birdDelayMs = 1500, hornDelayMs = 5000): void {
+  clearAmbienceTimers();
+  if (!isRunning || (typeof document !== 'undefined' && document.hidden)) return;
 
   function triggerBird(): void {
+    if (!isRunning || (typeof document !== 'undefined' && document.hidden)) return;
     const ac = getAudioContext(), dest = getDestination();
     if (ac && dest && !isAudioMuted()) {
       const vol = 0.015 + Math.random() * 0.035; // variable intensity
@@ -147,10 +156,11 @@ export function startAmbienceEngine(): void {
       else if (roll < 0.85) playBulbul(ac, dest, ac.currentTime, vol);
       else playPigeon(ac, dest, ac.currentTime, vol);
     }
-    setTimeout(triggerBird, 4000 + Math.random() * 7000);
+    birdTimer = setTimeout(triggerBird, 4000 + Math.random() * 7000);
   }
 
   function triggerHorn(): void {
+    if (!isRunning || (typeof document !== 'undefined' && document.hidden)) return;
     const ac = getAudioContext(), dest = getDestination();
     if (ac && dest && !isAudioMuted()) {
       const vol = 0.012 + Math.random() * 0.028; // variable intensity
@@ -160,9 +170,29 @@ export function startAmbienceEngine(): void {
       else if (roll < 0.9) playCarHorn(ac, dest, ac.currentTime, vol);
       else playTruckHorn(ac, dest, ac.currentTime, vol);
     }
-    setTimeout(triggerHorn, 8000 + Math.random() * 12000);
+    hornTimer = setTimeout(triggerHorn, 8000 + Math.random() * 12000);
   }
 
-  setTimeout(triggerBird, 1500);
-  setTimeout(triggerHorn, 5000);
+  birdTimer = setTimeout(triggerBird, birdDelayMs);
+  hornTimer = setTimeout(triggerHorn, hornDelayMs);
+}
+
+export function stopAmbienceEngine(): void {
+  isRunning = false;
+  clearAmbienceTimers();
+}
+
+export function startAmbienceEngine(): void {
+  if (isRunning) return;
+  isRunning = true;
+
+  if (!visBound && typeof document !== 'undefined') {
+    visBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearAmbienceTimers();
+      else if (isRunning) scheduleAmbienceTimers(1000, 3500);
+    });
+  }
+
+  scheduleAmbienceTimers(1500, 5000);
 }
