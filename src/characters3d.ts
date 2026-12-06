@@ -77,6 +77,7 @@ export class Characters3DManager {
     applyProfileTo3D(batter.group, profile);
     batter.setPosition(l.batter.x, l.batter.y, 0);
     batter.playStance();
+    this.footwork.cacheSpineBone(batter.group);
     this.characters.set('batter', batter);
     this.scene.add(batter.group);
 

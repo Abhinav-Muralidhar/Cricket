@@ -115,6 +115,13 @@ export class BattingFootworkController {
   private targetTorsoRot = new THREE.Euler();
   private currentTorsoRot = new THREE.Euler();
   private activeStroke: StrokeConfig = determineStroke();
+  private spineBone: THREE.Object3D | null = null;
+  private cachedGroup: THREE.Group | null = null;
+
+  public cacheSpineBone(batterGroup: THREE.Group): void {
+    this.cachedGroup = batterGroup;
+    this.spineBone = batterGroup.getObjectByName('mixamorigSpine1') || batterGroup.getObjectByName('mixamorigSpine') || null;
+  }
 
   public triggerStroke(outcome?: OutcomeType, timing?: TimingRating): StrokeConfig {
     this.activeStroke = determineStroke(outcome, timing);
@@ -137,10 +144,10 @@ export class BattingFootworkController {
     this.currentTorsoRot.x += (this.targetTorsoRot.x - this.currentTorsoRot.x) * lerpRate;
     this.currentTorsoRot.z += (this.targetTorsoRot.z - this.currentTorsoRot.z) * lerpRate;
 
-    const spine = batterGroup.getObjectByName('mixamorigSpine1') || batterGroup.getObjectByName('mixamorigSpine');
-    if (spine) {
-      spine.rotation.x = this.currentTorsoRot.x;
-      spine.rotation.z = this.currentTorsoRot.z;
+    if (this.cachedGroup !== batterGroup) this.cacheSpineBone(batterGroup);
+    if (this.spineBone) {
+      this.spineBone.rotation.x = this.currentTorsoRot.x;
+      this.spineBone.rotation.z = this.currentTorsoRot.z;
     }
   }
 }
