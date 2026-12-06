@@ -15,14 +15,17 @@ import type { CameraViewport } from './render.ts';
 import type { DeliveryResult, GameState } from './types.ts';
 
 export class Characters3DManager {
-  public renderer: THREE.WebGLRenderer;
-  public scene: THREE.Scene;
-  public camera: THREE.OrthographicCamera;
+  public renderer: THREE.WebGLRenderer | null = null;
+  public scene = new THREE.Scene();
+  public camera = new THREE.OrthographicCamera(0, 1600, 800, 0, -2000, 2000);
   public characters = new Map<string, CharacterController3D>();
   public isReady = false;
+  public loadError: string | null = null;
+  public webglUnavailable = false;
   public isDressingRoom = false;
   public isDraggingBatter = false;
   public shouldAutoRotate?: () => boolean;
+  private isInitializing = false;
   private prevStateKind = '';
   private prevBowlerPhase = '';
   private prevIsSwinging = false;
@@ -35,34 +38,40 @@ export class Characters3DManager {
   private lastDpr = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    } catch {
+      this.webglUnavailable = true;
+      return;
+    }
+    this.camera.position.set(0, 0, 500); this.camera.lookAt(0, 0, 0);
+    const sunLight = new THREE.DirectionalLight(0xfff4e6, 1.3); sunLight.position.set(-700, 400, 600);
+    const keyLight = new THREE.DirectionalLight(0xfff5ea, 1.2); keyLight.position.set(0, 300, 400);
+    this.scene.add(sunLight, keyLight, new THREE.AmbientLight(0xffffff, 0.75));
+    void this.init();
+  }
 
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.OrthographicCamera(0, 1600, 800, 0, -2000, 2000);
-    this.camera.position.set(0, 0, 500);
-    this.camera.lookAt(0, 0, 0);
-
-    const sunLight = new THREE.DirectionalLight(0xfff4e6, 1.3);
-    sunLight.position.set(-700, 400, 600);
-    this.scene.add(sunLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff5ea, 1.2);
-    keyLight.position.set(0, 300, 400);
-    this.scene.add(keyLight);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    this.init();
+  public retryLoad(): void {
+    if (!this.isReady && !this.isInitializing && !this.webglUnavailable) void this.init();
   }
 
   private async init(): Promise<void> {
-    try {
-      await load3DAssets();
-      this.spawnCharacters();
-      this.isReady = true;
-    } catch (err) {
-      console.error('[3D] Failed to load 3D characters:', err);
+    this.isInitializing = true; this.loadError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await load3DAssets();
+        this.spawnCharacters();
+        this.isReady = true; this.isInitializing = false;
+        return;
+      } catch (err) {
+        console.error(`[3D] Load attempt ${attempt}/3 failed:`, err);
+        if (attempt < 3) await new Promise((r) => setTimeout(r, 700 * Math.pow(2, attempt - 1)));
+      }
     }
+    this.isInitializing = false;
+    this.loadError = "Couldn't load players. Check your connection.";
   }
 
   private spawnCharacters(): void {
@@ -97,26 +106,15 @@ export class Characters3DManager {
 
   public setDressingRoomMode(active: boolean, cam?: CameraViewport): void {
     this.isDressingRoom = active;
-    const batter = this.characters.get('batter');
-    const bowler = this.characters.get('bowler');
+    const batter = this.characters.get('batter'), bowler = this.characters.get('bowler');
     if (!batter) return;
-
     if (bowler) bowler.group.visible = !active;
-    ['fielder1', 'fielder2', 'fielder3'].forEach((k) => {
-      const f = this.characters.get(k);
-      if (f) f.group.visible = !active;
-    });
-
+    ['fielder1', 'fielder2', 'fielder3'].forEach((k) => { const f = this.characters.get(k); if (f) f.group.visible = !active; });
     if (active) {
-      batter.group.visible = true;
-      this.updateDressingRoomBatter(cam);
-      batter.setYaw(0);
-      batter.playIdle(true);
+      batter.group.visible = true; this.updateDressingRoomBatter(cam); batter.setYaw(0); batter.playIdle(true);
     } else {
-      batter.configScale = CONFIG.characters3D.batter.scale;
-      batter.setYaw(CONFIG.characters3D.batter.yaw);
-      batter.setPosition(CONFIG.layout.batter.x, CONFIG.layout.batter.y, 0);
-      batter.playStance();
+      batter.configScale = CONFIG.characters3D.batter.scale; batter.setYaw(CONFIG.characters3D.batter.yaw);
+      batter.setPosition(CONFIG.layout.batter.x, CONFIG.layout.batter.y, 0); batter.playStance();
     }
   }
 
@@ -126,11 +124,9 @@ export class Characters3DManager {
     const stage = typeof document !== 'undefined' ? document.querySelector('.dr-stage') : null;
     if (stage) {
       const rect = stage.getBoundingClientRect();
-      const screenCenterX = rect.left + rect.width / 2;
       const isPort = rect.height < 210 || cam.cssHeight > cam.cssWidth;
-      const screenFeetY = rect.bottom - (isPort ? 20 : 31);
-      const worldX = cam.worldLeft + screenCenterX / cam.scale;
-      const worldY = cam.worldTop + screenFeetY / cam.scale;
+      const worldX = cam.worldLeft + (rect.left + rect.width / 2) / cam.scale;
+      const worldY = cam.worldTop + (rect.bottom - (isPort ? 20 : 31)) / cam.scale;
       batter.setPosition(worldX, worldY, 0);
     } else {
       batter.setPosition(cam.worldLeft + (cam.cssWidth / 2) / cam.scale, 690, 0);
@@ -224,23 +220,16 @@ export class Characters3DManager {
   }
 
   public render(cam: CameraViewport, shakeOffset?: { x: number; y: number }): void {
-    if (!this.isReady) return;
-
+    if (!this.isReady || !this.renderer) return;
     if (this.lastW !== cam.cssWidth || this.lastH !== cam.cssHeight || this.lastDpr !== cam.dpr) {
       this.lastW = cam.cssWidth; this.lastH = cam.cssHeight; this.lastDpr = cam.dpr;
-      this.renderer.setPixelRatio(cam.dpr);
-      this.renderer.setSize(cam.cssWidth, cam.cssHeight, false);
+      this.renderer.setPixelRatio(cam.dpr); this.renderer.setSize(cam.cssWidth, cam.cssHeight, false);
     }
-
     if (this.isDressingRoom) this.updateDressingRoomBatter(cam);
-
     const sx = (shakeOffset?.x || 0) / cam.scale, sy = (shakeOffset?.y || 0) / cam.scale;
-    this.camera.left = cam.worldLeft - sx;
-    this.camera.right = cam.worldLeft + cam.visibleWorldWidth - sx;
-    this.camera.top = CONFIG.world.height - cam.worldTop + sy;
-    this.camera.bottom = -cam.worldTop + sy;
+    this.camera.left = cam.worldLeft - sx; this.camera.right = cam.worldLeft + cam.visibleWorldWidth - sx;
+    this.camera.top = CONFIG.world.height - cam.worldTop + sy; this.camera.bottom = -cam.worldTop + sy;
     this.camera.updateProjectionMatrix();
-
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -94,79 +94,72 @@ export async function load3DAssets(onProgress?: (ratio: number) => void): Promis
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   let finished = 0;
-  const updateProgress = () => {
-    finished++;
-    if (onProgress) onProgress(finished / 4);
-  };
+  const updateProgress = () => { finished++; onProgress?.(finished / 4); };
 
-  const [batterGltf, bowlerGltf, fielderGltf, animsGltf] = await Promise.all([
-    loader.loadAsync('/models/batter.glb').then((g) => { updateProgress(); return g; }),
-    loader.loadAsync('/models/bowler.glb').then((g) => { updateProgress(); return g; }),
-    loader.loadAsync('/models/fielder.glb').then((g) => { updateProgress(); return g; }),
-    loader.loadAsync('/models/anims.glb').then((g) => { updateProgress(); return g; }),
-  ]);
+  try {
+    const [batterGltf, bowlerGltf, fielderGltf, animsGltf] = await Promise.all([
+      loader.loadAsync('/models/batter.glb').then((g) => { updateProgress(); return g; }),
+      loader.loadAsync('/models/bowler.glb').then((g) => { updateProgress(); return g; }),
+      loader.loadAsync('/models/fielder.glb').then((g) => { updateProgress(); return g; }),
+      loader.loadAsync('/models/anims.glb').then((g) => { updateProgress(); return g; }),
+    ]);
 
-  const cleanBones = (obj: THREE.Object3D) => {
-    obj.traverse((c) => {
-      if (c instanceof THREE.Bone) c.name = c.name.replace(/^mixamorig\d+/i, 'mixamorig');
-    });
-  };
+    const cleanBones = (obj: THREE.Object3D) => {
+      obj.traverse((c) => { if (c instanceof THREE.Bone) c.name = c.name.replace(/^mixamorig\d+/i, 'mixamorig'); });
+    };
+    cleanBones(batterGltf.scene);
+    cleanBones(bowlerGltf.scene);
+    cleanBones(fielderGltf.scene);
 
-  cleanBones(batterGltf.scene);
-  cleanBones(bowlerGltf.scene);
-  cleanBones(fielderGltf.scene);
+    characterModels.set('batter', batterGltf.scene);
+    characterModels.set('bowler', bowlerGltf.scene);
+    characterModels.set('fielder', fielderGltf.scene);
+    characterModels.set('default', fielderGltf.scene);
+    baseCharacterModel = fielderGltf.scene;
 
-  characterModels.set('batter', batterGltf.scene);
-  characterModels.set('bowler', bowlerGltf.scene);
-  characterModels.set('fielder', fielderGltf.scene);
-  characterModels.set('default', fielderGltf.scene);
-  baseCharacterModel = fielderGltf.scene;
+    const box = new THREE.Box3().setFromObject(fielderGltf.scene);
+    nativeModelHeight = Math.max(1, box.max.y - box.min.y);
 
-  const box = new THREE.Box3().setFromObject(fielderGltf.scene);
-  nativeModelHeight = Math.max(1, box.max.y - box.min.y);
-
-  for (const origClip of animsGltf.animations) {
-    let clip = origClip.clone();
-    const name = clip.name;
-    if (name === 'run') clip = removeRootDrift(clip);
-    if (name === 'cheer') clip = limitCheerDrift(clip);
-    if (name === 'pitch') clip = THREE.AnimationUtils.subclip(clip, 'pitch', 40, 76, 30);
-    animationClips.set(name, clip);
-  }
-
-  animationClips.forEach((clip) => {
-    clip.tracks.forEach((track) => {
-      const [boneRaw, ...propParts] = track.name.split('.');
-      const prop = propParts.join('.');
-      const bone = boneRaw.includes('|') ? boneRaw.split('|').pop()! : boneRaw;
-      const clean = bone.replace(/^.*mixamorig\d*:?/i, 'mixamorig');
-      track.name = `${clean}.${prop}`;
-    });
-  });
-
-  const swingClip = animationClips.get('swing');
-  if (swingClip) {
-    // Build a seamless breathing batting stance loop from authentic two-handed stance pose (frame 187)
-    const stanceTracks: THREE.KeyframeTrack[] = [];
-    const targetIdx = 187;
-    for (const track of swingClip.tracks) {
-      const valSize = track.getValueSize();
-      const offset = Math.min(track.values.length - valSize, targetIdx * valSize);
-      const val0 = track.values.slice(offset, offset + valSize);
-      const times = [0, 1.2, 2.4];
-      const values = new Float32Array(valSize * 3);
-      for (let k = 0; k < valSize; k++) values[k] = val0[k];
-      for (let k = 0; k < valSize; k++) values[valSize + k] = val0[k];
-      for (let k = 0; k < valSize; k++) values[valSize * 2 + k] = val0[k];
-      if (track.name.includes('Hips.position')) values[valSize + 1] += 0.35;
-      const TrackCtor = track.constructor as new (name: string, times: number[], values: Float32Array) => THREE.KeyframeTrack;
-      stanceTracks.push(new TrackCtor(track.name, times, values));
+    for (const origClip of animsGltf.animations) {
+      let clip = origClip.clone();
+      const name = clip.name;
+      if (name === 'run') clip = removeRootDrift(clip);
+      if (name === 'cheer') clip = limitCheerDrift(clip);
+      if (name === 'pitch') clip = THREE.AnimationUtils.subclip(clip, 'pitch', 40, 76, 30);
+      animationClips.set(name, clip);
     }
-    animationClips.set('battingStance', new THREE.AnimationClip('battingStance', 2.4, stanceTracks));
-    registerCustomBattingClips(swingClip, animationClips);
-  }
 
-  isLoaded = true; isLoading = false;
+    animationClips.forEach((clip) => {
+      clip.tracks.forEach((track) => {
+        const [boneRaw, ...propParts] = track.name.split('.');
+        const bone = boneRaw.includes('|') ? boneRaw.split('|').pop()! : boneRaw;
+        track.name = `${bone.replace(/^.*mixamorig\d*:?/i, 'mixamorig')}.${propParts.join('.')}`;
+      });
+    });
+
+    const swingClip = animationClips.get('swing');
+    if (swingClip) {
+      const stanceTracks: THREE.KeyframeTrack[] = [];
+      const targetIdx = 187;
+      for (const track of swingClip.tracks) {
+        const valSize = track.getValueSize();
+        const offset = Math.min(track.values.length - valSize, targetIdx * valSize);
+        const val0 = track.values.slice(offset, offset + valSize);
+        const times = [0, 1.2, 2.4];
+        const values = new Float32Array(valSize * 3);
+        for (let k = 0; k < valSize; k++) { values[k] = val0[k]; values[valSize + k] = val0[k]; values[valSize * 2 + k] = val0[k]; }
+        if (track.name.includes('Hips.position')) values[valSize + 1] += 0.35;
+        const TrackCtor = track.constructor as new (name: string, times: number[], values: Float32Array) => THREE.KeyframeTrack;
+        stanceTracks.push(new TrackCtor(track.name, times, values));
+      }
+      animationClips.set('battingStance', new THREE.AnimationClip('battingStance', 2.4, stanceTracks));
+      registerCustomBattingClips(swingClip, animationClips);
+    }
+
+    isLoaded = true;
+  } finally {
+    isLoading = false;
+  }
 }
 
 export function instantiateCharacter(

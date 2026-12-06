@@ -196,6 +196,8 @@ function initGame(): void {
         triggerTestMilestone(state);
       }
     },
+    canRetry3DLoad: () => CONFIG.use3DCharacters && !characters3D.isReady && !!characters3D.loadError,
+    onRetry3DLoad: () => characters3D.retryLoad(),
   });
 
   if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {

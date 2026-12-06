@@ -1,5 +1,6 @@
 import { isIOS, shouldShowInstallButton } from './pwa.ts';
 import { getHudButtonRects } from './hud.ts';
+import { getLoadRetryRect } from './render.ts';
 
 export interface InputHandlers {
   onAction: () => void;
@@ -31,6 +32,8 @@ export interface InputHandlers {
   onMilestoneDismiss?: () => boolean;
   onTestMilestone?: () => void;
   isDebugActive?: () => boolean;
+  canRetry3DLoad?: () => boolean;
+  onRetry3DLoad?: () => void;
 }
 
 export class InputManager {
@@ -54,6 +57,10 @@ export class InputManager {
       const hudRects = getHudButtonRects({ cssWidth: rect.width, cssHeight: rect.height });
       const inHit = (r: { x: number; y: number; w: number; h: number }, pad = 8) =>
         clientX >= r.x - pad && clientX <= r.x + r.w + pad && clientY >= r.y - pad && clientY <= r.y + r.h + pad;
+
+      if (this.handlers.canRetry3DLoad?.() && inHit(getLoadRetryRect({ cssWidth: rect.width, cssHeight: rect.height }), 4)) {
+        this.handlers.onRetry3DLoad?.(); return;
+      }
 
       if (isTitleOrOver && showFs && inHit(hudRects.fullscreen)) {
         this.handlers.onFullscreenToggle?.(); return;
@@ -85,6 +92,7 @@ export class InputManager {
       const inBox = (r: { x: number; y: number; w: number; h: number }, pad = 6) =>
         clientX >= r.x - pad && clientX <= r.x + r.w + pad && clientY >= r.y - pad && clientY <= r.y + r.h + pad;
 
+      const isRetry = !!this.handlers.canRetry3DLoad?.() && inBox(getLoadRetryRect({ cssWidth: rect.width, cssHeight: rect.height }), 4);
       const isFs = isTitleOrOver && showFs && inBox(hudRects.fullscreen);
       const isAuthor = isTitleOrOver && inBox(hudRects.author, 0);
       const isInstall = isTitleOrOver && shouldShowInstallButton() && inBox(hudRects.install);
@@ -92,7 +100,7 @@ export class InputManager {
       const isSet = !!this.handlers.isSettingsHover?.(clientX, clientY);
       const isGd = !!this.handlers.isGuideHover?.(clientX, clientY);
 
-      this.canvas.style.cursor = isFs || isAuthor || isInstall || isOver || isSet || isGd ? 'pointer' : 'default';
+      this.canvas.style.cursor = isRetry || isFs || isAuthor || isInstall || isOver || isSet || isGd ? 'pointer' : 'default';
     });
 
     this.canvas.addEventListener('contextmenu', (e: MouseEvent) => e.preventDefault());

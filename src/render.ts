@@ -140,41 +140,46 @@ function drawBall(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.restore();
 }
 
-function drawLoadingScreen(ctx: CanvasRenderingContext2D, cam: CameraViewport): void {
+export function getLoadRetryRect(cam: { cssWidth: number; cssHeight: number }) {
+  return { x: cam.cssWidth / 2 - 64, y: cam.cssHeight / 2 + 52, w: 128, h: 36 };
+}
+
+function drawLoadingScreen(ctx: CanvasRenderingContext2D, cam: CameraViewport, characters3D: Characters3DManager): void {
   ctx.save();
   ctx.fillStyle = 'rgba(18, 18, 24, 0.88)';
   ctx.fillRect(0, 0, cam.cssWidth, cam.cssHeight);
 
-  const cx = cam.cssWidth / 2;
-  const cy = cam.cssHeight / 2;
-
-  // Custom Gully Cricket emblem badge
+  const cx = cam.cssWidth / 2, cy = cam.cssHeight / 2;
   const badgeW = Math.min(290, cam.cssWidth - 36), badgeH = 64;
   const badgeX = cx - badgeW / 2, badgeY = cy - 64;
   drawGullyBadge(ctx, { x: badgeX, y: badgeY, w: badgeW, h: badgeH }, cx);
 
-  // Animated loading bar
-  const barW = 200, barH = 5, barX = cx - barW / 2, barY = badgeY + badgeH + 20;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 2.5); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (characters3D.webglUnavailable) {
+    ctx.fillStyle = '#FCA5A5'; ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText('WebGL is unavailable in this browser. Enable 3D/WebGL to play.', cx, badgeY + badgeH + 30);
+  } else if (characters3D.loadError) {
+    ctx.fillStyle = '#FCA5A5'; ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(characters3D.loadError, cx, badgeY + badgeH + 26);
+    const btn = getLoadRetryRect(cam);
+    ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 8); ctx.fill();
+    ctx.strokeStyle = '#FDE68A'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#1E1E24'; ctx.font = '800 13px system-ui, sans-serif';
+    ctx.fillText('RETRY', cx, btn.y + btn.h / 2);
+  } else {
+    const barW = 200, barH = 5, barX = cx - barW / 2, barY = badgeY + badgeH + 20;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 2.5); ctx.fill();
+    const anim = (Math.sin(performance.now() * 0.0035) + 1) / 2;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.roundRect(barX + anim * (barW - 60), barY, 60, barH, 2.5); ctx.fill();
+    ctx.fillStyle = 'rgba(245, 233, 207, 0.75)'; ctx.font = '12px monospace';
+    ctx.fillText('Loading pitch & players...', cx, barY + 22);
+  }
 
-  const anim = (Math.sin(performance.now() * 0.0035) + 1) / 2;
-  const thumbW = 60, thumbX = barX + anim * (barW - thumbW);
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath(); ctx.roundRect(thumbX, barY, thumbW, barH, 2.5); ctx.fill();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(245, 233, 207, 0.75)';
-  ctx.font = '12px monospace';
-  ctx.fillText('Loading pitch & players...', cx, barY + 22);
-
-  // Minimal creator credit stuck to bottom-left corner
-  ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(245, 233, 207, 0.48)';
+  ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(245, 233, 207, 0.48)';
   ctx.font = '500 12px system-ui, -apple-system, Roboto, sans-serif';
   ctx.fillText('Developed by Abhinav M ↗', 20, cam.cssHeight - 20);
-
   ctx.restore();
 }
 
@@ -208,7 +213,7 @@ export function renderGame(
   // Hold in atmospheric loading screen while 3D characters initialize
   if (CONFIG.use3DCharacters && characters3D && !characters3D.isReady) {
     hudCtx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
-    drawLoadingScreen(hudCtx, cam);
+    drawLoadingScreen(hudCtx, cam, characters3D);
     return;
   }
 
