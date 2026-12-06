@@ -183,7 +183,8 @@ export function renderGame(
   hudCtx: CanvasRenderingContext2D,
   state: GameState,
   cam: CameraViewport,
-  characters3D?: Characters3DManager
+  characters3D?: Characters3DManager,
+  dt = 0
 ): void {
   bgCtx.setTransform(1, 0, 0, 1, 0, 0);
   bgCtx.clearRect(0, 0, bgCtx.canvas.width, bgCtx.canvas.height);
@@ -202,7 +203,7 @@ export function renderGame(
   const ty = (-cam.worldTop * cam.scale + shake.y) * cam.dpr;
 
   bgCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, tx, ty);
-  drawBackground(bgCtx, cam);
+  drawBackground(bgCtx, cam, dt);
 
   // Hold in atmospheric loading screen while 3D characters initialize
   if (CONFIG.use3DCharacters && characters3D && !characters3D.isReady) {
@@ -218,9 +219,7 @@ export function renderGame(
 
   // 3. Layer 3: 2D dynamic effects, wickets, ball, and optional 2D fallback rigs
   hudCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, tx, ty);
-  if (state.state === 'TITLE') {
-    drawBackground(hudCtx, cam);
-  } else {
+  if (state.state !== 'TITLE') {
     drawDynamicEffects(hudCtx, state);
     if (!CONFIG.use3DCharacters) [state.fielder3Rig, state.fielder2Rig, state.fielder1Rig, state.batterRig, state.bowlerRig].forEach((r) => drawCharacter(hudCtx, r));
     drawWickets(hudCtx, state);

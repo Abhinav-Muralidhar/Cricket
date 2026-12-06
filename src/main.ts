@@ -214,7 +214,7 @@ function initGame(): void {
     } else {
       if (!CONFIG.use3DCharacters || characters3D.isReady) updateGame(state, dt);
       if (CONFIG.use3DCharacters) characters3D.update(dt, state);
-      renderGame(bgCtx!, hudCtx!, state, camera, characters3D);
+      renderGame(bgCtx!, hudCtx!, state, camera, characters3D, dt);
     }
 
     requestAnimationFrame(loop);

@@ -101,7 +101,7 @@ function clipToSky(ctx: CanvasRenderingContext2D, toW: (ix: number, iy: number) 
   ctx.clip();
 }
 
-export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewport): void {
+export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewport, dt = 0): void {
   if (!isLoaded || !bgImage || !bgImage.naturalWidth || !bgImage.naturalHeight) {
     ctx.save();
     ctx.fillStyle = '#1E1E24';
@@ -127,7 +127,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
   // 2. Animated clouds & birds in the sky (clipped to pass BEHIND the buildings)
   ctx.save();
   clipToSky(ctx, toW);
-  drawSky(ctx);
+  drawSky(ctx, dt);
   ctx.restore();
 
   // 3. Wires overlay on top of sky elements (with slight softness so it doesn't distract from ball)

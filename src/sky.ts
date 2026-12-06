@@ -63,7 +63,7 @@ const birds: Bird[] = [
   { x: 220, baseY: 165, vx: 48, scale: 0.88, flapSpeed: 7.8, flapPhase: 2.5, glideOffset: 1.5, flockIndex: -1 },
 ];
 
-let lastTime = 0;
+let skyTimeSec = 0;
 
 function drawSingleCloud(ctx: CanvasRenderingContext2D, c: Cloud): void {
   ctx.save();
@@ -142,15 +142,12 @@ function drawSingleBird(
   ctx.restore();
 }
 
-export function drawSky(ctx: CanvasRenderingContext2D): void {
-  const now = performance.now();
-  if (lastTime === 0) lastTime = now;
-  const rawDt = Math.min((now - lastTime) / 1000, 0.1);
-  lastTime = now;
-
+export function drawSky(ctx: CanvasRenderingContext2D, rawDt = 0): void {
+  const clampedDt = Math.min(Math.max(rawDt, 0), 0.1);
   const reducedMotion = typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const dt = reducedMotion ? 0 : rawDt;
+  const dt = reducedMotion ? 0 : clampedDt;
+  skyTimeSec += dt;
 
   // 1. Update and draw clouds
   for (const c of clouds) {
@@ -160,7 +157,7 @@ export function drawSky(ctx: CanvasRenderingContext2D): void {
   }
 
   // 2. Update and draw birds
-  const timeSec = now * 0.001;
+  const timeSec = skyTimeSec;
   for (const b of birds) {
     b.x += b.vx * dt;
     if (b.x > CONFIG.world.width + 160) {
