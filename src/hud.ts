@@ -46,12 +46,23 @@ export function drawRotatePhoneOverlay(ctx: CanvasRenderingContext2D, cam: Camer
   ctx.restore();
 }
 
-export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState, cam: CameraViewport): void {
-  if (state.profileOpen) return;
-  ctx.save();
+export function getHudButtonRects(cam: { cssWidth: number; cssHeight: number }) {
   const insets = getSafeAreaInsets();
   const topPad = Math.max(18, insets.top + 10), leftPad = Math.max(18, insets.left + 12);
   const rightPad = Math.max(18, insets.right + 12), botPad = Math.max(20, insets.bottom + 12);
+  return {
+    topPad, leftPad, rightPad, botPad,
+    fullscreen: { x: cam.cssWidth - rightPad - 36, y: topPad, w: 36, h: 36 },
+    install: { x: cam.cssWidth - 104 - rightPad, y: cam.cssHeight - 28 - botPad, w: 104, h: 28 },
+    author: { x: leftPad - 10, y: cam.cssHeight - botPad - 16, w: 230, h: 32 },
+  };
+}
+
+export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState, cam: CameraViewport): void {
+  if (state.profileOpen) return;
+  ctx.save();
+  const { topPad, leftPad, fullscreen: fsBtn, install: instBtn } = getHudButtonRects(cam);
+  const botPad = Math.max(20, getSafeAreaInsets().bottom + 12);
 
   if (state.state !== 'TITLE' && state.state !== 'GAME_OVER') {
     const storedBest = getStoredBestScore();
@@ -153,22 +164,20 @@ export function drawHUD(ctx: CanvasRenderingContext2D, state: GameState, cam: Ca
     ctx.fillText('Developed by Abhinav M ↗', leftPad, cam.cssHeight - botPad);
 
     if (shouldShowInstallButton()) {
-      const iw = 104, ih = 28, ix = cam.cssWidth - iw - rightPad, iy = cam.cssHeight - ih - botPad;
-      ctx.fillStyle = BRAND.surfaceCard; ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 6); ctx.fill();
+      ctx.fillStyle = BRAND.surfaceCard; ctx.beginPath(); ctx.roundRect(instBtn.x, instBtn.y, instBtn.w, instBtn.h, 6); ctx.fill();
       ctx.strokeStyle = BRAND.gold; ctx.lineWidth = 1; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = BRAND.goldLight; ctx.font = "600 11px system-ui, sans-serif";
-      ctx.fillText('★ Install App', ix + iw / 2, iy + ih / 2);
+      ctx.fillText('★ Install App', instBtn.x + instBtn.w / 2, instBtn.y + instBtn.h / 2);
     }
   }
 
   if (!isIOS() && (state.state === 'TITLE' || state.state === 'GAME_OVER')) {
-    const fsX = cam.cssWidth - rightPad - 36, btnY = topPad;
     const isFs = typeof document !== 'undefined' && !!document.fullscreenElement;
     ctx.save();
-    ctx.fillStyle = BRAND.surfaceCard; ctx.beginPath(); ctx.roundRect(fsX, btnY, 36, 36, 6); ctx.fill();
+    ctx.fillStyle = BRAND.surfaceCard; ctx.beginPath(); ctx.roundRect(fsBtn.x, fsBtn.y, fsBtn.w, fsBtn.h, 6); ctx.fill();
     ctx.strokeStyle = BRAND.gold; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = BRAND.goldLight; ctx.font = '16px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(isFs ? '✕' : '⛶', fsX + 18, btnY + 18);
+    ctx.fillText(isFs ? '✕' : '⛶', fsBtn.x + fsBtn.w / 2, fsBtn.y + fsBtn.h / 2);
     ctx.restore();
   }
 
@@ -212,13 +221,14 @@ export function drawWorldDebug(ctx: CanvasRenderingContext2D, state: GameState):
     ctx.fillText(lbl, sx + w / 2 - 8, zoneY + 15);
   };
 
+  const tm = CONFIG.timing;
   const zones: [number, number, string, string][] = [
-    [180, 240, 'rgba(214, 40, 40, 0.85)', 'WIN'], [130, 180, 'rgba(56, 189, 248, 0.85)', 'AC'],
-    [75, 130, 'rgba(250, 204, 21, 0.85)', 'NEWS'], [9, 24, 'rgba(6, 182, 212, 0.8)', '4'],
-    [-9, 9, 'rgba(16, 185, 129, 0.9)', '6'], [-9, -18, 'rgba(6, 182, 212, 0.8)', '4'],
-    [-18, -28, 'rgba(52, 211, 153, 0.8)', '3'], [-28, -38, 'rgba(96, 165, 250, 0.8)', '2'],
-    [-38, -48, 'rgba(234, 179, 8, 0.8)', '1'], [-48, -54, 'rgba(203, 213, 225, 0.8)', 'DOT'],
-    [-54, -58, 'rgba(251, 191, 36, 0.85)', 'EDGE'], [-58, -98, 'rgba(249, 115, 22, 0.85)', 'CAR']
+    [tm.windowMinOffset, tm.windowMaxOffset, 'rgba(214, 40, 40, 0.85)', 'WIN'], [tm.acUnitMinOffset, tm.acUnitMaxOffset, 'rgba(56, 189, 248, 0.85)', 'AC'],
+    [tm.newspaperMinOffset, tm.newspaperMaxOffset, 'rgba(250, 204, 21, 0.85)', 'NEWS'], [tm.sixTolerance, tm.fourEarlyTolerance, 'rgba(6, 182, 212, 0.8)', '4'],
+    [-tm.sixTolerance, tm.sixTolerance, 'rgba(16, 185, 129, 0.9)', '6'], [-tm.sixTolerance, -tm.fourLateTolerance, 'rgba(6, 182, 212, 0.8)', '4'],
+    [-tm.fourLateTolerance, -tm.threeLateTolerance, 'rgba(52, 211, 153, 0.8)', '3'], [-tm.threeLateTolerance, -tm.twoLateTolerance, 'rgba(96, 165, 250, 0.8)', '2'],
+    [-tm.twoLateTolerance, -tm.singleLateTolerance, 'rgba(234, 179, 8, 0.8)', '1'], [-tm.singleLateTolerance, -tm.dotLateTolerance, 'rgba(203, 213, 225, 0.8)', 'DOT'],
+    [-tm.edgeLateMinOffset, -tm.edgeLateMaxOffset, 'rgba(251, 191, 36, 0.85)', 'EDGE'], [-tm.carGlassMinOffset, -tm.carGlassMaxOffset, 'rgba(249, 115, 22, 0.85)', 'CAR']
   ];
   for (const [mi, ma, c, l] of zones) drawZone(mi, ma, c, l);
 

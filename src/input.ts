@@ -1,4 +1,5 @@
-import { getSafeAreaInsets, isIOS, shouldShowInstallButton } from './pwa.ts';
+import { isIOS, shouldShowInstallButton } from './pwa.ts';
+import { getHudButtonRects } from './hud.ts';
 
 export interface InputHandlers {
   onAction: () => void;
@@ -48,15 +49,14 @@ export class InputManager {
 
       const rect = this.canvas.getBoundingClientRect();
       const clientX = e.clientX - rect.left, clientY = e.clientY - rect.top;
-      const insets = getSafeAreaInsets();
-      const topPad = Math.max(18, insets.top + 10), rightPad = Math.max(18, insets.right + 12);
-      const leftPad = Math.max(18, insets.left + 12), botPad = Math.max(20, insets.bottom + 12);
       const isTitleOrOver = !!this.handlers.isTitleOrGameOver?.();
       const showFs = !isIOS();
-      const fsX = rect.width - rightPad - 36;
+      const hudRects = getHudButtonRects({ cssWidth: rect.width, cssHeight: rect.height });
+      const inHit = (r: { x: number; y: number; w: number; h: number }, pad = 8) =>
+        clientX >= r.x - pad && clientX <= r.x + r.w + pad && clientY >= r.y - pad && clientY <= r.y + r.h + pad;
 
-      if (isTitleOrOver && showFs && clientY >= topPad - 8 && clientY <= topPad + 44) {
-        if (clientX >= fsX - 8 && clientX <= fsX + 44) { this.handlers.onFullscreenToggle?.(); return; }
+      if (isTitleOrOver && showFs && inHit(hudRects.fullscreen)) {
+        this.handlers.onFullscreenToggle?.(); return;
       }
 
       if (this.handlers.onGuidePointer?.(clientX, clientY)) return;
@@ -65,10 +65,9 @@ export class InputManager {
       if (this.handlers.onGameOverPointer?.(clientX, clientY)) return;
 
       if (this.handlers.isTitleOrGameOver?.()) {
-        const iw = 104, ih = 28, ix = rect.width - iw - rightPad, iy = rect.height - ih - botPad;
-        if (shouldShowInstallButton() && clientX >= ix - 10 && clientX <= ix + iw + 10 && clientY >= iy - 8 && clientY <= iy + ih + 10) {
+        if (shouldShowInstallButton() && inHit(hudRects.install, 10)) {
           this.handlers.onInstallClick?.();
-        } else if (clientX >= leftPad - 10 && clientX <= leftPad + 220 && clientY >= rect.height - botPad - 16 && clientY <= rect.height - botPad + 16) {
+        } else if (inHit(hudRects.author, 0)) {
           this.handlers.onAuthorClick?.();
         }
         return;
@@ -80,16 +79,15 @@ export class InputManager {
     this.canvas.addEventListener('pointermove', (e: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
       const clientX = e.clientX - rect.left, clientY = e.clientY - rect.top;
-      const insets = getSafeAreaInsets();
-      const topPad = Math.max(18, insets.top + 10), rightPad = Math.max(18, insets.right + 12);
-      const leftPad = Math.max(18, insets.left + 12), botPad = Math.max(20, insets.bottom + 12);
       const isTitleOrOver = !!this.handlers.isTitleOrGameOver?.();
       const showFs = !isIOS();
-      const fsX = rect.width - rightPad - 36;
+      const hudRects = getHudButtonRects({ cssWidth: rect.width, cssHeight: rect.height });
+      const inBox = (r: { x: number; y: number; w: number; h: number }, pad = 6) =>
+        clientX >= r.x - pad && clientX <= r.x + r.w + pad && clientY >= r.y - pad && clientY <= r.y + r.h + pad;
 
-      const isFs = isTitleOrOver && showFs && clientX >= fsX - 6 && clientX <= fsX + 42 && clientY >= topPad - 6 && clientY <= topPad + 42;
-      const isAuthor = isTitleOrOver && clientX >= leftPad - 10 && clientX <= leftPad + 200 && clientY >= rect.height - botPad - 14;
-      const isInstall = isTitleOrOver && shouldShowInstallButton() && clientX >= rect.width - 104 - rightPad - 10 && clientY >= rect.height - 28 - botPad - 6;
+      const isFs = isTitleOrOver && showFs && inBox(hudRects.fullscreen);
+      const isAuthor = isTitleOrOver && inBox(hudRects.author, 0);
+      const isInstall = isTitleOrOver && shouldShowInstallButton() && inBox(hudRects.install);
       const isOver = !!this.handlers.isGameOverHover?.(clientX, clientY);
       const isSet = !!this.handlers.isSettingsHover?.(clientX, clientY);
       const isGd = !!this.handlers.isGuideHover?.(clientX, clientY);
