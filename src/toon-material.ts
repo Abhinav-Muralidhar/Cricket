@@ -8,6 +8,14 @@ import { CONFIG } from './config.ts';
 
 let sharedGradientMap: THREE.DataTexture | null = null;
 let sharedBlobShadowTexture: THREE.CanvasTexture | null = null;
+let sharedOutlineMaterial: THREE.MeshBasicMaterial | null = null;
+const toonMaterialCache = new Map<string, THREE.MeshToonMaterial>();
+
+export interface ToonMaterialOptions {
+  transparent?: boolean;
+  alphaTest?: number;
+  unique?: boolean;
+}
 
 export function getSharedGradientMap(): THREE.DataTexture {
   if (!sharedGradientMap) {
@@ -24,22 +32,35 @@ export function getSharedGradientMap(): THREE.DataTexture {
   return sharedGradientMap;
 }
 
-export function createToonMaterial(color: string | number, map?: THREE.Texture | null): THREE.MeshToonMaterial {
-  // Desaturate ~25%, darken ~15%, tint with warm multiply (#F7A35C at 10%)
+export function createToonMaterial(
+  color: string | number,
+  map?: THREE.Texture | null,
+  options?: ToonMaterialOptions
+): THREE.MeshToonMaterial {
+  const transparent = !!options?.transparent;
+  const alphaTest = options?.alphaTest ?? 0;
   const col = new THREE.Color(color);
   const hsl = { h: 0, s: 0, l: 0 };
   col.getHSL(hsl);
   hsl.s = Math.max(0, hsl.s * 0.75);
   hsl.l = Math.max(0, hsl.l * 0.85);
   col.setHSL(hsl.h, hsl.s, hsl.l);
-  const warmTint = new THREE.Color('#F7A35C');
-  col.lerp(col.clone().multiply(warmTint), 0.10);
+  col.lerp(col.clone().multiply(new THREE.Color('#F7A35C')), 0.10);
+
+  const cacheKey = `${map ? 'ffffff' : col.getHexString()}_${map?.uuid ?? 'nomap'}_${transparent ? 1 : 0}_${alphaTest}`;
+  if (!options?.unique) {
+    const cached = toonMaterialCache.get(cacheKey);
+    if (cached) return cached;
+  }
 
   const mat = new THREE.MeshToonMaterial({
     color: map ? 0xffffff : col,
     map: map ?? null,
     gradientMap: getSharedGradientMap(),
+    transparent,
+    alphaTest,
   });
+  mat.customProgramCacheKey = () => 'gully-toon-v1';
 
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -73,14 +94,17 @@ export function createToonMaterial(color: string | number, map?: THREE.Texture |
       `
     );
   };
+  if (!options?.unique) toonMaterialCache.set(cacheKey, mat);
   return mat;
 }
 
 export function createOutlineMaterial(): THREE.MeshBasicMaterial {
+  if (sharedOutlineMaterial) return sharedOutlineMaterial;
   const outlineMat = new THREE.MeshBasicMaterial({
     color: 0x1E1E24,
     side: THREE.BackSide,
   });
+  outlineMat.customProgramCacheKey = () => 'gully-outline-v1';
   outlineMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
@@ -96,6 +120,7 @@ export function createOutlineMaterial(): THREE.MeshBasicMaterial {
       `
     );
   };
+  sharedOutlineMaterial = outlineMat;
   return outlineMat;
 }
 
@@ -177,7 +202,7 @@ export function createBatProp(): THREE.Group {
   batGroup.name = 'batProp';
   const bladeMat = createToonMaterial('#F3E4C8'); // Prime English Willow
   const handleMat = createToonMaterial('#222228'); // Sleek rubber grip
-  const stickerMat = createToonMaterial('#D62828'); // Red brand chevron
+  const stickerMat = createToonMaterial('#D62828', null, { unique: true }); // Customizable sticker tint
 
   // Handle (slender rubber grip cylinder passing comfortably through both hands)
   const handleGeo = new THREE.CylinderGeometry(1.85, 1.85, 40, 14);

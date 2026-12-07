@@ -167,17 +167,15 @@ export function instantiateCharacter(
   const cloned = SkeletonUtils.clone(model) as THREE.Group, meshes: THREE.Mesh[] = [];
   cloned.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.isOutline) meshes.push(o as THREE.Mesh); });
 
+  const customSlots = new Set(['Ch42_Shirt', 'Ch42_Shorts', 'Ch42_Sneakers', 'Ch42_Body1']);
   for (const mesh of meshes) {
     const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     const origMap = (origMat as THREE.MeshStandardMaterial)?.map || null;
     if (origMap) origMap.colorSpace = THREE.SRGBColorSpace;
     mesh.userData.origMap = origMap;
     const isEyelash = mesh.name.toLowerCase().includes('eyelash');
-    mesh.material = createToonMaterial(color, origMap);
-    if (isEyelash) {
-      mesh.material.transparent = true;
-      mesh.material.alphaTest = 0.5;
-    }
+    const unique = options.modelType === 'batter' && customSlots.has(mesh.name);
+    mesh.material = createToonMaterial(color, origMap, isEyelash ? { transparent: true, alphaTest: 0.5, unique } : { unique });
     mesh.castShadow = false; mesh.receiveShadow = false;
     if (!isEyelash) attachInvertedHullOutline(mesh);
   }
