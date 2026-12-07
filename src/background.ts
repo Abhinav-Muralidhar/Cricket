@@ -150,52 +150,80 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
   ctx.restore();
 }
 
-function drawAtmosphericGrading(
+interface GradingCache {
+  ctx: CanvasRenderingContext2D;
+  left: number;
+  visW: number;
+  drawX: number;
+  drawW: number;
+  rayGrad: CanvasGradient;
+  streetGrad: CanvasGradient;
+  vigGrad: CanvasGradient;
+}
+
+let gradingCache: GradingCache | null = null;
+
+function getGradingCache(
   ctx: CanvasRenderingContext2D,
-  cam: CameraViewport,
+  left: number,
+  visW: number,
   drawX: number,
   drawW: number
-): void {
-  const visW = cam.visibleWorldWidth;
+): GradingCache {
+  if (gradingCache && gradingCache.ctx === ctx && gradingCache.left === left &&
+      gradingCache.visW === visW && gradingCache.drawX === drawX && gradingCache.drawW === drawW) {
+    return gradingCache;
+  }
   const visH = CONFIG.world.height;
-  const left = cam.worldLeft;
-
-  ctx.save();
-
-  // a) Noticeable Volumetric Sunbeam (God Ray) streaming down from between buildings
   const beamOriginX = drawX + drawW * 0.28;
-  const beamOriginY = 0;
-  const rayGrad = ctx.createLinearGradient(beamOriginX, beamOriginY, beamOriginX + 380, visH);
+  const rayGrad = ctx.createLinearGradient(beamOriginX, 0, beamOriginX + 380, visH);
   rayGrad.addColorStop(0, 'rgba(254, 240, 138, 0.20)');
   rayGrad.addColorStop(0.45, 'rgba(251, 191, 36, 0.10)');
   rayGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
 
-  ctx.fillStyle = rayGrad;
-  ctx.beginPath();
-  ctx.moveTo(beamOriginX - 40, beamOriginY);
-  ctx.lineTo(beamOriginX + 110, beamOriginY);
-  ctx.lineTo(beamOriginX + 540, visH);
-  ctx.lineTo(beamOriginX + 220, visH);
-  ctx.closePath();
-  ctx.fill();
-
-  // b) Warm golden-hour sunlight wash across the lower playing lane
   const streetGrad = ctx.createLinearGradient(0, visH * 0.48, 0, visH);
   streetGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
   streetGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.08)');
   streetGrad.addColorStop(1, 'rgba(217, 119, 6, 0.12)');
-  ctx.fillStyle = streetGrad;
-  ctx.fillRect(left, visH * 0.48, visW, visH * 0.52);
 
-  // c) Edge vignette focusing eyes on the pitch & action
   const vigGrad = ctx.createRadialGradient(
     left + visW * 0.5, visH * 0.65, visW * 0.35,
     left + visW * 0.5, visH * 0.65, visW * 0.78
   );
   vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
   vigGrad.addColorStop(1, 'rgba(8, 14, 26, 0.22)');
+
+  gradingCache = { ctx, left, visW, drawX, drawW, rayGrad, streetGrad, vigGrad };
+  return gradingCache;
+}
+
+function drawAtmosphericGrading(
+  ctx: CanvasRenderingContext2D,
+  cam: CameraViewport,
+  drawX: number,
+  drawW: number
+): void {
+  const visW = cam.visibleWorldWidth, visH = CONFIG.world.height, left = cam.worldLeft;
+  const beamOriginX = drawX + drawW * 0.28;
+  const { rayGrad, streetGrad, vigGrad } = getGradingCache(ctx, left, visW, drawX, drawW);
+
+  ctx.save();
+  // a) Noticeable Volumetric Sunbeam (God Ray) streaming down from between buildings
+  ctx.fillStyle = rayGrad;
+  ctx.beginPath();
+  ctx.moveTo(beamOriginX - 40, 0);
+  ctx.lineTo(beamOriginX + 110, 0);
+  ctx.lineTo(beamOriginX + 540, visH);
+  ctx.lineTo(beamOriginX + 220, visH);
+  ctx.closePath();
+  ctx.fill();
+
+  // b) Warm golden-hour sunlight wash across the lower playing lane
+  ctx.fillStyle = streetGrad;
+  ctx.fillRect(left, visH * 0.48, visW, visH * 0.52);
+
+  // c) Edge vignette focusing eyes on the pitch & action
   ctx.fillStyle = vigGrad;
   ctx.fillRect(left, 0, visW, visH);
-
   ctx.restore();
 }

@@ -72,6 +72,17 @@ function drawWickets(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.restore();
 }
 
+let ballGradCache: { ctx: CanvasRenderingContext2D; r: number; grad: CanvasGradient } | null = null;
+
+function getBallGradient(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
+  if (!ballGradCache || ballGradCache.ctx !== ctx || ballGradCache.r !== r) {
+    const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, '#EE4B3E'); grad.addColorStop(0.55, PALETTE.ball); grad.addColorStop(1, '#7A1114');
+    ballGradCache = { ctx, r, grad };
+  }
+  return ballGradCache.grad;
+}
+
 function drawBall(ctx: CanvasRenderingContext2D, state: GameState): void {
   const { ball } = state;
   if (!state.isBallReleased && state.state !== 'HIT' && state.state !== 'RESULT' && state.state !== 'GAME_OVER') return;
@@ -115,12 +126,9 @@ function drawBall(ctx: CanvasRenderingContext2D, state: GameState): void {
 
   // 3. Shaded leather cricket ball with spinning double-stitched seam
   ctx.save();
-  ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
-  const grad = ctx.createRadialGradient(ball.x - r * 0.3, ball.y - r * 0.35, r * 0.1, ball.x, ball.y, r);
-  grad.addColorStop(0, '#EE4B3E'); grad.addColorStop(0.55, PALETTE.ball); grad.addColorStop(1, '#7A1114');
-  ctx.fillStyle = grad; ctx.fill(); ctx.clip();
-
   ctx.translate(ball.x, ball.y);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = getBallGradient(ctx, r); ctx.fill(); ctx.clip();
   ctx.rotate(ball.spinAngle || 0);
   ctx.strokeStyle = 'rgba(55, 8, 10, 0.55)'; ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.moveTo(-1.2, -r - 1); ctx.quadraticCurveTo(2.4, 0, -1.2, r + 1); ctx.stroke();
