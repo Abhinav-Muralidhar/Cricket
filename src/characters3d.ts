@@ -10,6 +10,7 @@ import { CharacterController3D } from './character-controller.ts';
 import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS } from './profile.ts';
 import { Characters3DDebugger } from './characters3d-debug.ts';
 import { BattingFootworkController } from './batting-strokes.ts';
+import { BowlerBallAttachment } from './bowler-ball.ts';
 import type { CameraViewport } from './render.ts';
 import type { DeliveryResult, GameState } from './types.ts';
 
@@ -29,7 +30,7 @@ export class Characters3DManager {
   private prevBowlerPhase = '';
   private prevIsSwinging = false;
   private bowlerRunStartX = 0;
-  private loggedBowlerBone = false;
+  private bowlerBall = new BowlerBallAttachment();
   private footwork = new BattingFootworkController();
   private dbg = new Characters3DDebugger();
   private lastW = 0;
@@ -160,21 +161,7 @@ export class Characters3DManager {
     if (batter) this.footwork.update(dt, batter.group);
     this.characters.forEach((char) => char.update(dt));
     this.syncGameState(state);
-    this.attachBallToBowlerHand(state);
-  }
-
-  private attachBallToBowlerHand(state: GameState): void {
-    const bowler = this.characters.get('bowler');
-    if (state.state !== 'BOWLING' || state.isBallReleased || !bowler) return;
-    const handPos = bowler.getBone2DPosition('mixamorig:RightHand') || bowler.getBone2DPosition('RightHand');
-    if (!handPos) return;
-    if (!this.loggedBowlerBone) {
-      const bone = bowler.instance.group.getObjectByName('mixamorigRightHand') ||
-        bowler.instance.group.getObjectByName('mixamorig:RightHand');
-      console.log(`[3D] Attached ball to bowler bone: "${bone?.name ?? 'mixamorig:RightHand'}"`);
-      this.loggedBowlerBone = true;
-    }
-    state.ball.x = handPos.x; state.ball.y = handPos.y; state.ball.active = true;
+    this.bowlerBall.update(state, this.characters.get('bowler'));
   }
 
   private syncGameState(state: GameState): void {
