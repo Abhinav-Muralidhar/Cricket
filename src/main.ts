@@ -10,7 +10,8 @@ import { handleTitleClick, isTitleHover } from './title-hud.ts';
 import { DressingRoom } from './dressing-room.ts';
 import { dismissMilestone, triggerTestMilestone } from './milestone.ts';
 import { renderGame, computeCamera, type CameraViewport } from './render.ts';
-import { loadBackgroundImage } from './background.ts';
+import { loadBackgroundImage, getBgDimensions } from './background.ts';
+import { updateDerivedLayout, nudgeDerivedTarget } from './layout.ts';
 import { InputManager } from './input.ts';
 import { PoseEditor } from './pose-editor.ts';
 import type { HitTargetKey } from './types.ts';
@@ -35,11 +36,16 @@ function initGame(): void {
   const hudCtx = hudCanvas.getContext('2d');
   if (!bgCtx || !hudCtx) throw new Error('Unable to obtain 2D canvas context');
 
-  loadBackgroundImage();
+  let camera: CameraViewport;
+  loadBackgroundImage(() => {
+    if (camera) {
+      const { width, height } = getBgDimensions();
+      updateDerivedLayout(camera, width, height);
+    }
+  });
   const characters3D = new Characters3DManager(threeCanvas);
 
   const state = createInitialState();
-  let camera: CameraViewport;
   const poseEditor = new PoseEditor(state);
   const dressingRoom = new DressingRoom(
     characters3D,
@@ -64,6 +70,8 @@ function initGame(): void {
 
     state.isPortrait = cssH > cssW;
     camera = computeCamera(cssW, cssH, dpr);
+    const { width, height } = getBgDimensions();
+    updateDerivedLayout(camera, width, height);
   }
 
   resize();
@@ -124,10 +132,7 @@ function initGame(): void {
     },
     onNudgeTarget: (dx, dy, dw, dh) => {
       if (!state.debugMode) return;
-      const rect = CONFIG.layout[state.selectedHitTarget];
-      rect.x += dx; rect.y += dy;
-      rect.width = Math.max(10, rect.width + dw);
-      rect.height = Math.max(10, rect.height + dh);
+      nudgeDerivedTarget(state.selectedHitTarget, dx, dy, dw, dh);
     },
     onTogglePoseEditor: () => {
       if (!state.debugMode && !poseEditor.isOpen()) return;

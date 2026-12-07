@@ -6,6 +6,7 @@
 import { CONFIG, PALETTE } from './config.ts';
 import { drawParkedCar, drawParkedScooter } from './scene-street.ts';
 import { drawSky } from './sky.ts';
+import { getDerivedLayout } from './layout.ts';
 import type { CameraViewport } from './render.ts';
 
 let bgImage: HTMLImageElement | null = null;
@@ -29,9 +30,12 @@ export function loadBackgroundImage(onLoad?: () => void): void {
   wiresImage.src = '/wires.png';
 }
 
+export function getBgDimensions(): { width: number; height: number } {
+  return { width: bgImage?.naturalWidth || 1456, height: bgImage?.naturalHeight || 720 };
+}
+
 export function getBgTransform(cam: CameraViewport): { drawX: number; drawY: number; drawW: number; drawH: number; coverScale: number } {
-  const imgW = bgImage?.naturalWidth || 1456;
-  const imgH = bgImage?.naturalHeight || 720;
+  const { width: imgW, height: imgH } = getBgDimensions();
   const visW = cam.visibleWorldWidth;
   const visH = CONFIG.world.height; // 800
 
@@ -45,39 +49,6 @@ export function getBgTransform(cam: CameraViewport): { drawX: number; drawY: num
   const drawY = visH - drawH;
 
   return { drawX, drawY, drawW, drawH, coverScale };
-}
-
-export function updateResponsiveLayout(cam: CameraViewport): void {
-  const { drawX, drawY, coverScale } = getBgTransform(cam);
-  const toW = (ix: number, iy: number) => ({ x: drawX + ix * coverScale, y: drawY + iy * coverScale });
-
-  // 1. Red building open window (man on phone)
-  const win = toW(970, 100);
-  CONFIG.layout.window.x = win.x;
-  CONFIG.layout.window.y = win.y;
-  CONFIG.layout.window.width = 90 * coverScale;
-  CONFIG.layout.window.height = 100 * coverScale;
-
-  // 2. AC compressor unit below red building
-  const ac = toW(945, 255);
-  CONFIG.layout.acUnit.x = ac.x;
-  CONFIG.layout.acUnit.y = ac.y;
-  CONFIG.layout.acUnit.width = 55 * coverScale;
-  CONFIG.layout.acUnit.height = 45 * coverScale;
-
-  // 3. Uncle's newspaper on balcony
-  const news = toW(580, 295);
-  CONFIG.layout.newspaper.x = news.x;
-  CONFIG.layout.newspaper.y = news.y;
-  CONFIG.layout.newspaper.width = 56 * coverScale;
-  CONFIG.layout.newspaper.height = 48 * coverScale;
-
-  // 4. Parked car bounds in world coordinates
-  const car = toW(1260, 475);
-  CONFIG.layout.car.x = car.x;
-  CONFIG.layout.car.y = car.y;
-  CONFIG.layout.car.width = 196 * coverScale;
-  CONFIG.layout.car.height = 185 * coverScale;
 }
 
 const SKYLINE_PTS: [number, number][] = [
@@ -116,7 +87,6 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
   }
 
   const { drawX, drawY, drawW, drawH, coverScale } = getBgTransform(cam);
-  updateResponsiveLayout(cam);
   const toW = (ix: number, iy: number) => ({ x: drawX + ix * coverScale, y: drawY + iy * coverScale });
 
   ctx.save();
@@ -140,8 +110,9 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
 
   // 4. Parked vehicles (if enabled)
   if (CONFIG.drawCodeVehicles) {
-    drawParkedCar(ctx, CONFIG.layout.car.x, CONFIG.layout.car.y);
-    drawParkedScooter(ctx, CONFIG.layout.scooter.x, CONFIG.layout.scooter.y);
+    const derived = getDerivedLayout();
+    drawParkedCar(ctx, derived.car.x, derived.car.y);
+    drawParkedScooter(ctx, derived.scooter.x, derived.scooter.y);
   }
 
   // 5. Realistic Atmosphere: Volumetric Sunbeam & Cinematic Contrast

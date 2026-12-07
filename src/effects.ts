@@ -2,9 +2,9 @@
  * effects.ts - Dynamic visual effects for hazard impacts, sparks, and car indicators.
  */
 
-import { CONFIG, PALETTE } from './config.ts';
+import { PALETTE } from './config.ts';
+import { getDerivedLayout } from './layout.ts';
 import type { GameState } from './types.ts';
-
 /** Renders hazard impact effects: sparks, cracks, bat impact shockwave, and car indicators */
 export function drawDynamicEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
   // 0. Pitch bounce chalk/dust ring on asphalt
@@ -96,7 +96,7 @@ function drawBouncePuff(ctx: CanvasRenderingContext2D, x: number, y: number, age
 
 function drawWindowBreak(ctx: CanvasRenderingContext2D, res: NonNullable<GameState['lastResult']>, t: number): void {
   if (!res.isWindowBroken) return;
-  const w = CONFIG.layout.window;
+  const w = getDerivedLayout().window;
   const cx = w.x + w.width / 2, cy = w.y + w.height / 2;
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
@@ -122,7 +122,7 @@ function drawWindowBreak(ctx: CanvasRenderingContext2D, res: NonNullable<GameSta
 
 function drawCarHit(ctx: CanvasRenderingContext2D, res: NonNullable<GameState['lastResult']>, t: number): void {
   if (res.outcome !== 'CAR_GLASS' && !res.isCarGlassBroken) return;
-  const c = CONFIG.layout.car;
+  const c = getDerivedLayout().car;
   // Impact precisely on the car's rear quarter glass
   const impactX = c.x + c.width * 0.12, impactY = c.y + c.height * 0.16;
 
@@ -221,7 +221,7 @@ function drawRealisticIndicator(ctx: CanvasRenderingContext2D, x: number, y: num
 
 function drawAcSparks(ctx: CanvasRenderingContext2D, res: NonNullable<GameState['lastResult']>, t: number): void {
   if (!res.isAcHit || t >= 0.5) return;
-  const ac = CONFIG.layout.acUnit;
+  const ac = getDerivedLayout().acUnit;
   const acx = ac.x + ac.width / 2, acy = ac.y + ac.height / 2;
   ctx.save();
   const a = Math.max(0, 1 - t / 0.5);
@@ -236,7 +236,7 @@ function drawAcSparks(ctx: CanvasRenderingContext2D, res: NonNullable<GameState[
 
 function drawNewspaperFlutter(ctx: CanvasRenderingContext2D, res: NonNullable<GameState['lastResult']>, t: number): void {
   if (!res.isNewspaperHit || t >= 0.6) return;
-  const np = CONFIG.layout.newspaper;
+  const np = getDerivedLayout().newspaper;
   const npx = np.x + np.width / 2, npy = np.y + np.height / 2;
   ctx.save();
   const a = Math.max(0, 1 - t / 0.6);

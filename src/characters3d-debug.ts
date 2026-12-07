@@ -8,6 +8,7 @@ const DEBUG_CLIPS = ['idle', 'swing', 'pitch', 'run', 'slide', 'dive', 'defeated
 
 export class Characters3DDebugger {
   public selectedChar = 'batter';
+  private debugPos = new Map<string, { x: number; y: number }>();
 
   public handleKey(code: string, characters: Map<string, CharacterController3D>): boolean {
     if (code.startsWith('Digit')) {
@@ -33,14 +34,16 @@ export class Characters3DDebugger {
   public nudge(dx: number, dy: number, dYaw: number, characters: Map<string, CharacterController3D>): void {
     const char = characters.get(this.selectedChar);
     if (!char) return;
-    const layout = (CONFIG.layout as unknown as Record<string, { x: number; y: number }>)[this.selectedChar];
-    if (layout) {
-      layout.x += dx;
-      layout.y += dy;
-      char.setPosition(layout.x, layout.y, (layout.y - 660) * 0.4);
+    let pos = this.debugPos.get(this.selectedChar);
+    if (!pos) {
+      const base = this.selectedChar === 'bowler' ? CONFIG.layout.bowler : CONFIG.layout.batter;
+      pos = { x: base.x, y: base.y };
+      this.debugPos.set(this.selectedChar, pos);
     }
+    pos.x += dx; pos.y += dy;
+    char.setPosition(pos.x, pos.y, (pos.y - 660) * 0.4);
     if (dYaw !== 0) char.setYaw(char.yaw + dYaw);
-    console.log(`[3D Config] ${this.selectedChar}: { x: ${layout?.x}, y: ${layout?.y}, yaw: ${char.yaw.toFixed(2)} }`);
+    console.log(`[3D Config] ${this.selectedChar}: { x: ${pos.x}, y: ${pos.y}, yaw: ${char.yaw.toFixed(2)} }`);
   }
 }
 

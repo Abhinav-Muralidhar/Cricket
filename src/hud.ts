@@ -2,6 +2,7 @@
  * hud.ts - Screen-space HUD, center score badges, debug zones, and utility buttons.
  */
 import { CONFIG } from './config.ts';
+import { getDerivedLayout } from './layout.ts';
 import { EASINGS } from './animation.ts';
 import { shouldShowInstallButton, isIOS, getSafeAreaInsets } from './pwa.ts';
 import type { GameState } from './types.ts';
@@ -193,10 +194,11 @@ export function drawWorldDebug(ctx: CanvasRenderingContext2D, state: GameState):
   const sweetX = state.effectiveSweetSpotX, groundY = CONFIG.street.groundY, zoneY = groundY + 14;
   ctx.save();
 
+    const dl = getDerivedLayout();
     const targets = [
-      { key: 'window', name: 'WINDOW', rect: CONFIG.layout.window }, { key: 'acUnit', name: 'AC UNIT', rect: CONFIG.layout.acUnit },
-      { key: 'newspaper', name: 'NEWSPAPER', rect: CONFIG.layout.newspaper }, { key: 'car', name: 'CAR', rect: CONFIG.layout.car },
-      { key: 'scooter', name: 'SCOOTER', rect: CONFIG.layout.scooter },
+      { key: 'window', name: 'WINDOW', rect: dl.window }, { key: 'acUnit', name: 'AC UNIT', rect: dl.acUnit },
+      { key: 'newspaper', name: 'NEWSPAPER', rect: dl.newspaper }, { key: 'car', name: 'CAR', rect: dl.car },
+      { key: 'scooter', name: 'SCOOTER', rect: dl.scooter },
     ];
     for (const item of targets) {
       const isSel = state.selectedHitTarget === item.key, r = item.rect;

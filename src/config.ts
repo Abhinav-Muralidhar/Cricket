@@ -138,7 +138,8 @@ export interface GameConfig {
   colors: { bg: string; road: string; roadMarking: string; wicket: string; ball: string; textPrimary: string; textSecondary: string };
 }
 
-export const CONFIG: GameConfig = {
+export type DeepReadonly<T> = { readonly [K in keyof T]: T[K] extends object ? DeepReadonly<T[K]> : T[K] };
+export const CONFIG: DeepReadonly<GameConfig> = {
   world: { width: 1600, height: 800, minVisibleWidth: 1080, maxVisibleWidth: 1600, actionCenterX: 800 },
   bg: { src: '/bg.jpg', scale: 1.0, offsetY: -70 },
   drawCodeVehicles: false,
