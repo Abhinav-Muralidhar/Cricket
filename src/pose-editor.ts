@@ -9,6 +9,7 @@ import { drawCharacter } from './characters.ts';
 import type { CameraViewport } from './render.ts';
 import type { CharacterRig, GameState } from './types.ts';
 import { PoseEditorDOM } from './pose-editor-dom.ts';
+import { initLegacy2DRigs } from './state-init.ts';
 import { EDITOR_CHARACTERS, type EditorCharacterKey, formatClipJson, formatPoseJson, parsePoseInput, round2 } from './pose-editor-types.ts';
 
 export class PoseEditor {
@@ -51,6 +52,7 @@ export class PoseEditor {
   public isOpen(): boolean { return this.dom.isVisible(); }
   public toggle(): void { if (this.isOpen()) this.close(); else this.open(); }
   public open(): void {
+    initLegacy2DRigs(this.state);
     this.state.poseEditorActive = true;
     this.isPlaying = false;
     this.dom.show();
@@ -64,12 +66,13 @@ export class PoseEditor {
   }
 
   public getActiveRig(): CharacterRig {
+    initLegacy2DRigs(this.state);
     const s = this.state;
     const map: Record<EditorCharacterKey, CharacterRig> = {
-      batter: s.batterRig, bowler: s.bowlerRig, fielder1: s.fielder1Rig,
-      fielder2: s.fielder2Rig, fielder3: s.fielder3Rig,
+      batter: s.batterRig!, bowler: s.bowlerRig!, fielder1: s.fielder1Rig!,
+      fielder2: s.fielder2Rig!, fielder3: s.fielder3Rig!,
     };
-    return map[this.activeChar] || s.batterRig;
+    return map[this.activeChar] || s.batterRig!;
   }
 
   public cycleCharacter(): void {

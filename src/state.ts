@@ -3,7 +3,7 @@
  */
 
 import { CONFIG } from './config.ts';
-import { BATTER_CLIPS, BOWLER_CLIPS, FIELDER_CLIPS } from './poses.ts';
+import { BATTER_CLIPS, BOWLER_CLIPS } from './poses.ts';
 import { evaluateTiming, setupHitTrajectory } from './timing.ts';
 import { playBatHit, playSwingMiss, playWicketsClatter, playGlassBreak, playCarAlarm, playBallDelivery, playGameOverSadJingle } from './audio.ts';
 import type { GameState } from './types.ts';
@@ -12,6 +12,7 @@ import { createBallRng, selectDelivery, calculateBallSpeed, calculateEffectiveSw
 import { isTouchDevice } from './pwa.ts';
 import { isFirstGuideDone } from './settings.ts';
 import { triggerCameraShake } from './camera-shake.ts';
+import { resetLegacy2D, applyHitToLegacy2D, stepLegacy2D } from './state-init.ts';
 export { createRig, createBatterRig, createBowlerRig, createInitialState } from './state-init.ts';
 
 export function triggerGameOver(state: GameState): void { state.state = 'GAME_OVER'; playGameOverSadJingle(); }
@@ -45,16 +46,11 @@ export function startNewDelivery(state: GameState): void {
   state.effectiveSweetSpotX = calculateEffectiveSweetSpot(state.currentBallSpeed, del, rng);
   logDeliveryDebug(del, state.currentBallSpeed, state.effectiveSweetSpotX);
 
-  state.bowlerRig.x = CONFIG.layout.bowler.x + 25;
   state.bowlerPhase = 'RUN_UP'; state.bowlerTimer = 0; state.isBallReleased = false; state.isWaitingForBall = false;
-  state.batterRig.expression = 'neutral'; state.bowlerRig.expression = 'neutral';
-  [state.fielder1Rig, state.fielder2Rig, state.fielder3Rig].forEach((r) => (r.expression = 'neutral'));
-
   const bx = CONFIG.layout.bowler.x + CONFIG.ball.releaseOffsetX, by = CONFIG.layout.bowler.y + CONFIG.ball.releaseOffsetY;
   state.ball = { x: bx, y: by, vx: -state.currentBallSpeed, vy: 0, radius: CONFIG.ball.radius, active: false, bounced: false, arcProgress: 0, startPos: { x: bx, y: by }, trail: [] };
   state.isSwinging = false; state.hasSwungThisBall = false; state.resultTimer = 0; state.state = 'BOWLING';
-  state.bowlerAnimator.play(BOWLER_CLIPS.runUp, true); state.batterAnimator.play(BATTER_CLIPS.idle);
-  [state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a) => a.play(FIELDER_CLIPS.idle));
+  resetLegacy2D(state);
 }
 
 export function resetGame(state: GameState): void {
@@ -75,7 +71,7 @@ export function handlePlayerSwing(state: GameState): void {
   if (state.state !== 'BOWLING' || !state.isBallReleased || state.hasSwungThisBall) return;
 
   state.hasSwungThisBall = true; state.isSwinging = true;
-  state.batterAnimator.play(BATTER_CLIPS.swing, true);
+  if (!CONFIG.use3DCharacters) state.batterAnimator?.play(BATTER_CLIPS.swing, true);
 
   const offsetPx = state.ball.x - state.effectiveSweetSpotX;
   const result = evaluateTiming(offsetPx, state.currentBallSpeed, isTouchDevice());
@@ -88,12 +84,7 @@ export function handlePlayerSwing(state: GameState): void {
     setupHitTrajectory(state.ball, result.outcome, result.timingRating);
     state.state = 'HIT';
     state.squashX = isBig ? 1.35 : 1.22; state.squashY = isBig ? 0.72 : 0.82;
-
-    const isSad = isBig || isMedium || result.outcome === 'EDGE';
-    state.batterRig.expression = isSad ? 'smile' : (result.outcome === 'SINGLE' || result.outcome === 'DOT') ? 'neutral' : 'shout';
-    const fClip = isSad ? FIELDER_CLIPS.handsOnHead : (result.outcome === 'SINGLE' || result.outcome === 'DOT') ? FIELDER_CLIPS.run : FIELDER_CLIPS.idle;
-    [state.fielder1Rig, state.fielder2Rig, state.fielder3Rig].forEach((r) => (r.expression = isSad ? 'sad' : 'neutral'));
-    [state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a) => a.play(fClip, true));
+    applyHitToLegacy2D(state, result.outcome);
   } else {
     playSwingMiss();
     state.lastResult = result;
@@ -103,31 +94,28 @@ export function handlePlayerSwing(state: GameState): void {
 export function cycleBatterPreviewClip(state: GameState): void {
   const clips = [BATTER_CLIPS.idle, BATTER_CLIPS.backlift, BATTER_CLIPS.swing, BATTER_CLIPS.followThrough, BATTER_CLIPS.bowledReaction];
   const next = clips[(clips.findIndex((c) => c.name === state.previewClipName) + 1) % clips.length];
-  state.previewClipName = next.name; state.batterAnimator.play(next, true);
+  state.previewClipName = next.name; state.batterAnimator?.play(next, true);
 }
 
 export function updateGame(state: GameState, dt: number): void {
   if (state.isPortrait || state.guideActive || state.settingsOpen || state.profileOpen) return;
   const delta = Math.min(dt, 0.05);
-
   if (state.milestonePopup?.active) { updateMilestone(state.milestonePopup, delta); return; }
 
-  const rigs = [state.batterRig, state.bowlerRig, state.fielder1Rig, state.fielder2Rig, state.fielder3Rig];
-  [state.batterAnimator, state.bowlerAnimator, state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a, i) => { a.update(delta); a.applyToRig(rigs[i]); });
   state.squashX += (1.0 - state.squashX) * Math.min(1, 10 * delta);
   state.squashY += (1.0 - state.squashY) * Math.min(1, 10 * delta);
-  if (state.batterAnimator.clip?.name === 'swing' && state.batterAnimator.isFinished && !state.previewClipName) {
-    state.batterAnimator.play(BATTER_CLIPS.followThrough);
-  }
+  stepLegacy2D(state, delta);
 
   switch (state.state) {
     case 'BOWLING': {
       state.bowlerTimer += delta;
       if (state.bowlerPhase === 'RUN_UP') {
-        state.bowlerRig.x = Math.max(CONFIG.layout.bowler.x, state.bowlerRig.x - delta * 35);
-        if (state.bowlerTimer >= 0.4) state.batterAnimator.play(BATTER_CLIPS.backlift);
-        if (state.bowlerAnimator.isFinished || state.bowlerTimer >= BOWLER_CLIPS.runUp.duration) {
-          state.bowlerPhase = 'DELIVERY'; state.bowlerTimer = 0; state.bowlerAnimator.play(BOWLER_CLIPS.delivery, true);
+        if (!CONFIG.use3DCharacters && state.bowlerRig) {
+          state.bowlerRig.x = Math.max(CONFIG.layout.bowler.x, state.bowlerRig.x - delta * 35);
+          if (state.bowlerTimer >= 0.4) state.batterAnimator?.play(BATTER_CLIPS.backlift);
+        }
+        if (state.bowlerAnimator?.isFinished || state.bowlerTimer >= BOWLER_CLIPS.runUp.duration) {
+          state.bowlerPhase = 'DELIVERY'; state.bowlerTimer = 0; if (!CONFIG.use3DCharacters) state.bowlerAnimator?.play(BOWLER_CLIPS.delivery, true);
         }
       } else if (state.bowlerPhase === 'DELIVERY' || state.bowlerPhase === 'RELEASED') {
         const releaseTime = CONFIG.use3DCharacters ? CONFIG.pitchReleaseTime : 0.22;
@@ -135,8 +123,10 @@ export function updateGame(state: GameState, dt: number): void {
           state.isBallReleased = true; playBallDelivery(); state.ball.active = true;
           state.ball.startPos = { x: state.ball.x, y: state.ball.y };
         }
-        if (state.bowlerPhase === 'DELIVERY' && state.bowlerAnimator.isFinished) {
-          state.bowlerPhase = 'RELEASED'; state.bowlerAnimator.play(BOWLER_CLIPS.followThrough, true); state.squashX = 1.08; state.squashY = 0.92;
+        const deliveryDone = CONFIG.use3DCharacters ? state.bowlerTimer >= BOWLER_CLIPS.delivery.duration : !!state.bowlerAnimator?.isFinished;
+        if (state.bowlerPhase === 'DELIVERY' && deliveryDone) {
+          state.bowlerPhase = 'RELEASED'; if (!CONFIG.use3DCharacters) state.bowlerAnimator?.play(BOWLER_CLIPS.followThrough, true);
+          state.squashX = 1.08; state.squashY = 0.92;
         }
       }
 
@@ -163,9 +153,11 @@ export function updateGame(state: GameState, dt: number): void {
           state.ball.y = (CONFIG.ball.bounceY - state.ball.radius) + Math.max(0, Math.min(1, (bounceX - state.ball.x) / (bounceX - batSweetX))) * (batSweetY - (CONFIG.ball.bounceY - state.ball.radius));
         }
 
-        const dx = state.ball.x - state.batterRig.x, dy = state.ball.y - (state.batterRig.y - 130);
-        const targetHead = Math.max(-0.35, Math.min(0.25, Math.atan2(dy, dx)));
-        state.batterRig.parts.head.angle += (targetHead - state.batterRig.parts.head.angle) * Math.min(1, 10 * delta);
+        if (!CONFIG.use3DCharacters && state.batterRig) {
+          const dx = state.ball.x - state.batterRig.x, dy = state.ball.y - (state.batterRig.y - 130);
+          const targetHead = Math.max(-0.35, Math.min(0.25, Math.atan2(dy, dx)));
+          state.batterRig.parts.head.angle += (targetHead - state.batterRig.parts.head.angle) * Math.min(1, 10 * delta);
+        }
 
         const wicketTriggerX = CONFIG.layout.wicket.x + 12;
         if (state.ball.x <= wicketTriggerX) {
@@ -178,9 +170,11 @@ export function updateGame(state: GameState, dt: number): void {
             description: 'BOWLED! BALL LOST (-1)', runsScored: 0, livesLost: 1, isWindowBroken: false, isScooterHit: false,
           };
           state.ball.active = false; state.ball.vx = 45; state.ball.vy = -120; state.ball.trail = [];
-          state.batterRig.expression = 'wince'; state.bowlerRig.expression = 'smile';
+          if (!CONFIG.use3DCharacters && state.batterRig && state.bowlerRig) {
+            state.batterRig.expression = 'wince'; state.bowlerRig.expression = 'smile';
+            state.batterAnimator?.play(BATTER_CLIPS.bowledReaction, true);
+          }
           state.squashX = 0.92; state.squashY = 1.12; state.state = 'RESULT';
-          state.batterAnimator.play(BATTER_CLIPS.bowledReaction, true);
           triggerCameraShake(state.lives <= 0 ? 1.0 : 0.85, state.lives <= 0 ? 16 : 12);
         }
       }

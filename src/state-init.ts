@@ -44,13 +44,27 @@ export function createBowlerRig(x: number, y: number): CharacterRig {
   }, 'left');
 }
 
-export function createInitialState(): GameState {
+export function initLegacy2DRigs(state: GameState): void {
+  if (state.batterRig) return;
   const l = CONFIG.layout;
   const f1Anim = new Animator(FIELDER_CLIPS.idle); f1Anim.currentTime = 0.0;
   const f2Anim = new Animator(FIELDER_CLIPS.idle); f2Anim.currentTime = 0.35;
   const f3Anim = new Animator(FIELDER_CLIPS.idle); f3Anim.currentTime = 0.70;
+  state.batterRig = createBatterRig(l.batter.x, l.batter.y);
+  state.bowlerRig = createBowlerRig(l.bowler.x, l.bowler.y);
+  state.fielder1Rig = createRig(l.fielder1.x, l.fielder1.y, 0.85, 'gully', PALETTE.buildingB, PALETTE.asphalt, undefined, 'left');
+  state.fielder2Rig = createRig(l.fielder2.x, l.fielder2.y, 0.85, 'gully', PALETTE.mint, PALETTE.asphalt, undefined, 'left');
+  state.fielder3Rig = createRig(l.fielder3.x, l.fielder3.y, 0.85, 'gully', '#F97316', PALETTE.asphalt, undefined, 'left');
+  state.batterAnimator = new Animator(BATTER_CLIPS.idle);
+  state.bowlerAnimator = new Animator(BOWLER_CLIPS.idle);
+  state.fielder1Animator = f1Anim;
+  state.fielder2Animator = f2Anim;
+  state.fielder3Animator = f3Anim;
+}
 
-  return {
+export function createInitialState(): GameState {
+  const l = CONFIG.layout;
+  const state: GameState = {
     state: 'TITLE',
     score: 0,
     fours: 0,
@@ -79,16 +93,6 @@ export function createInitialState(): GameState {
       trail: [],
     },
     lastResult: null,
-    batterRig: createBatterRig(l.batter.x, l.batter.y),
-    bowlerRig: createBowlerRig(l.bowler.x, l.bowler.y),
-    fielder1Rig: createRig(l.fielder1.x, l.fielder1.y, 0.85, 'gully', PALETTE.buildingB, PALETTE.asphalt, undefined, 'left'),
-    fielder2Rig: createRig(l.fielder2.x, l.fielder2.y, 0.85, 'gully', PALETTE.mint, PALETTE.asphalt, undefined, 'left'),
-    fielder3Rig: createRig(l.fielder3.x, l.fielder3.y, 0.85, 'gully', '#F97316', PALETTE.asphalt, undefined, 'left'),
-    batterAnimator: new Animator(BATTER_CLIPS.idle),
-    bowlerAnimator: new Animator(BOWLER_CLIPS.idle),
-    fielder1Animator: f1Anim,
-    fielder2Animator: f2Anim,
-    fielder3Animator: f3Anim,
     previewClipName: null,
     isBallReleased: false,
     bowlerPhase: 'RUN_UP',
@@ -104,4 +108,35 @@ export function createInitialState(): GameState {
     isPortrait: false,
     isWaitingForBall: false,
   };
+  if (!CONFIG.use3DCharacters) initLegacy2DRigs(state);
+  return state;
+}
+
+export function resetLegacy2D(state: GameState): void {
+  if (CONFIG.use3DCharacters || !state.bowlerRig || !state.batterRig) return;
+  state.bowlerRig.x = CONFIG.layout.bowler.x + 25;
+  state.batterRig.expression = 'neutral'; state.bowlerRig.expression = 'neutral';
+  [state.fielder1Rig, state.fielder2Rig, state.fielder3Rig].forEach((r) => { if (r) r.expression = 'neutral'; });
+  state.bowlerAnimator?.play(BOWLER_CLIPS.runUp, true); state.batterAnimator?.play(BATTER_CLIPS.idle);
+  [state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a) => a?.play(FIELDER_CLIPS.idle));
+}
+
+export function applyHitToLegacy2D(state: GameState, outcome: string): void {
+  if (CONFIG.use3DCharacters || !state.batterRig) return;
+  const isSad = outcome === 'SIX' || outcome === 'FOUR' || outcome === 'THREE' || outcome === 'TWO' || outcome === 'EDGE';
+  state.batterRig.expression = isSad ? 'smile' : (outcome === 'SINGLE' || outcome === 'DOT') ? 'neutral' : 'shout';
+  const fClip = isSad ? FIELDER_CLIPS.handsOnHead : (outcome === 'SINGLE' || outcome === 'DOT') ? FIELDER_CLIPS.run : FIELDER_CLIPS.idle;
+  [state.fielder1Rig, state.fielder2Rig, state.fielder3Rig].forEach((r) => { if (r) r.expression = isSad ? 'sad' : 'neutral'; });
+  [state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a) => a?.play(fClip, true));
+}
+
+export function stepLegacy2D(state: GameState, delta: number): void {
+  if (CONFIG.use3DCharacters || !state.batterRig) return;
+  const rigs = [state.batterRig, state.bowlerRig, state.fielder1Rig, state.fielder2Rig, state.fielder3Rig];
+  [state.batterAnimator, state.bowlerAnimator, state.fielder1Animator, state.fielder2Animator, state.fielder3Animator].forEach((a, i) => {
+    if (a && rigs[i]) { a.update(delta); a.applyToRig(rigs[i]!); }
+  });
+  if (state.batterAnimator?.clip?.name === 'swing' && state.batterAnimator.isFinished && !state.previewClipName) {
+    state.batterAnimator.play(BATTER_CLIPS.followThrough);
+  }
 }

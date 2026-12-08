@@ -234,7 +234,7 @@ export function renderGame(
   hudCtx.setTransform(cam.dpr * cam.scale, 0, 0, cam.dpr * cam.scale, tx, ty);
   if (state.state !== 'TITLE') {
     drawDynamicEffects(hudCtx, state);
-    if (!CONFIG.use3DCharacters) [state.fielder3Rig, state.fielder2Rig, state.fielder1Rig, state.batterRig, state.bowlerRig].forEach((r) => drawCharacter(hudCtx, r));
+    if (!CONFIG.use3DCharacters) [state.fielder3Rig, state.fielder2Rig, state.fielder1Rig, state.batterRig, state.bowlerRig].forEach((r) => { if (r) drawCharacter(hudCtx, r); });
     drawWickets(hudCtx, state);
     drawBall(hudCtx, state);
     drawWorldDebug(hudCtx, state);
