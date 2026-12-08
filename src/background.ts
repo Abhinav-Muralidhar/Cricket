@@ -4,9 +4,7 @@
  */
 
 import { CONFIG, PALETTE } from './config.ts';
-import { drawParkedCar, drawParkedScooter } from './scene-street.ts';
 import { drawSky } from './sky.ts';
-import { getDerivedLayout } from './layout.ts';
 import type { CameraViewport } from './render.ts';
 
 let bgImage: HTMLImageElement | null = null;
@@ -108,14 +106,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: CameraViewpor
     ctx.restore();
   }
 
-  // 4. Parked vehicles (if enabled)
-  if (CONFIG.drawCodeVehicles) {
-    const derived = getDerivedLayout();
-    drawParkedCar(ctx, derived.car.x, derived.car.y);
-    drawParkedScooter(ctx, derived.scooter.x, derived.scooter.y);
-  }
-
-  // 5. Realistic Atmosphere: Volumetric Sunbeam & Cinematic Contrast
+  // 4. Realistic Atmosphere: Volumetric Sunbeam & Cinematic Contrast
   drawAtmosphericGrading(ctx, cam, drawX, drawW);
 
   ctx.restore();

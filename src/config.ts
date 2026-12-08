@@ -83,7 +83,6 @@ export interface DeliveryConfig {
 export interface GameConfig {
   world: { width: number; height: number; minVisibleWidth: number; maxVisibleWidth: number; actionCenterX: number };
   bg: { src: string; scale: number; offsetY: number };
-  drawCodeVehicles: boolean;
   street: { buildingsY: number; footpathY: number; kerbY: number; streetY: number; groundY: number };
   layout: {
     skyline: { y: number };
@@ -142,7 +141,6 @@ export type DeepReadonly<T> = { readonly [K in keyof T]: T[K] extends object ? D
 export const CONFIG: DeepReadonly<GameConfig> = {
   world: { width: 1600, height: 800, minVisibleWidth: 1080, maxVisibleWidth: 1600, actionCenterX: 800 },
   bg: { src: '/bg.jpg', scale: 1.0, offsetY: -70 },
-  drawCodeVehicles: false,
   street: { buildingsY: 110, footpathY: 496, kerbY: 536, streetY: 544, groundY: 660 },
   layout: {
     skyline: { y: 155 },
