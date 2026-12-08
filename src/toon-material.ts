@@ -239,4 +239,12 @@ export function createBatProp(): THREE.Group {
   return batGroup;
 }
 
+export function disposeSharedToonResources(): void {
+  sharedGradientMap?.dispose(); sharedGradientMap = null;
+  sharedBlobShadowTexture?.dispose(); sharedBlobShadowTexture = null;
+  sharedOutlineMaterial?.dispose(); sharedOutlineMaterial = null;
+  toonMaterialCache.forEach((mat) => mat.dispose());
+  toonMaterialCache.clear();
+}
+
 

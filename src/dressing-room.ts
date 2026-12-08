@@ -108,4 +108,10 @@ export class DressingRoom {
   public isAutoRotateActive(): boolean {
     return this.isOpen && !this.autoRotatePaused && !this.c3d.isDraggingBatter;
   }
+
+  public dispose(): void {
+    this.close();
+    this.dom.dispose();
+    if (this.c3d.shouldAutoRotate) this.c3d.shouldAutoRotate = undefined;
+  }
 }

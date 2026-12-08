@@ -30,6 +30,10 @@ export class DressingRoomDOM {
   private isDragging = false;
   private lastDragX = 0;
   private didDrag = false;
+  private onOverlayClick = (e: MouseEvent) => { if (e.target === this.overlay) this.cbs.onCancel(); };
+  private onStageDown!: (e: PointerEvent) => void;
+  private onStageMove!: (e: PointerEvent) => void;
+  private onStageEnd!: () => void;
 
   constructor(callbacks: DressingRoomDOMCallbacks) {
     this.cbs = callbacks;
@@ -38,9 +42,7 @@ export class DressingRoomDOM {
     this.overlay.setAttribute('role', 'dialog');
     this.overlay.setAttribute('aria-modal', 'true');
     this.overlay.setAttribute('aria-label', 'Player Customization');
-    this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) this.cbs.onCancel();
-    });
+    this.overlay.addEventListener('click', this.onOverlayClick);
 
     const card = document.createElement('div');
     card.className = 'dr-popup-card';
@@ -66,28 +68,25 @@ export class DressingRoomDOM {
   }
 
   private setupStageEvents(): void {
-    this.stage.addEventListener('pointerdown', (e: PointerEvent) => {
-      this.isDragging = true;
-      this.didDrag = false;
-      this.lastDragX = e.clientX;
-      this.stage.setPointerCapture(e.pointerId);
-      this.cbs.onDragStart();
-    });
-    this.stage.addEventListener('pointermove', (e: PointerEvent) => {
+    this.onStageDown = (e: PointerEvent) => {
+      this.isDragging = true; this.didDrag = false; this.lastDragX = e.clientX;
+      this.stage.setPointerCapture(e.pointerId); this.cbs.onDragStart();
+    };
+    this.onStageMove = (e: PointerEvent) => {
       if (!this.isDragging) return;
       const dx = e.clientX - this.lastDragX;
       if (Math.abs(dx) > 3) this.didDrag = true;
-      this.lastDragX = e.clientX;
-      this.cbs.onRotateDrag(dx);
-    });
-    const endDrag = () => {
+      this.lastDragX = e.clientX; this.cbs.onRotateDrag(dx);
+    };
+    this.onStageEnd = () => {
       if (!this.isDragging) return;
-      this.isDragging = false;
-      this.cbs.onDragEnd();
+      this.isDragging = false; this.cbs.onDragEnd();
       if (!this.didDrag) this.cbs.onBatterTap();
     };
-    this.stage.addEventListener('pointerup', endDrag);
-    this.stage.addEventListener('pointercancel', endDrag);
+    this.stage.addEventListener('pointerdown', this.onStageDown);
+    this.stage.addEventListener('pointermove', this.onStageMove);
+    this.stage.addEventListener('pointerup', this.onStageEnd);
+    this.stage.addEventListener('pointercancel', this.onStageEnd);
   }
 
   public show(profile: BatterProfile): void {
@@ -227,5 +226,15 @@ export class DressingRoomDOM {
 
   public getProfile(): BatterProfile {
     return { ...this.currentProfile };
+  }
+
+  public dispose(): void {
+    this.overlay.removeEventListener('click', this.onOverlayClick);
+    this.stage.removeEventListener('pointerdown', this.onStageDown);
+    this.stage.removeEventListener('pointermove', this.onStageMove);
+    this.stage.removeEventListener('pointerup', this.onStageEnd);
+    this.stage.removeEventListener('pointercancel', this.onStageEnd);
+    this.panel.innerHTML = ''; this.stage.innerHTML = '';
+    this.overlay.remove();
   }
 }

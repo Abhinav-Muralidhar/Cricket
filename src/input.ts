@@ -39,6 +39,10 @@ export interface InputHandlers {
 export class InputManager {
   private handlers: InputHandlers;
   private canvas: HTMLCanvasElement;
+  private onPointerDown!: (e: PointerEvent) => void;
+  private onPointerMove!: (e: PointerEvent) => void;
+  private onContextMenu = (e: MouseEvent) => e.preventDefault();
+  private onKeyDown!: (e: KeyboardEvent) => void;
 
   constructor(canvas: HTMLCanvasElement, handlers: InputHandlers) {
     this.canvas = canvas;
@@ -47,7 +51,7 @@ export class InputManager {
   }
 
   private setupListeners(): void {
-    this.canvas.addEventListener('pointerdown', (e: PointerEvent) => {
+    this.onPointerDown = (e: PointerEvent) => {
       if (this.handlers.isPoseEditorActive?.()) return;
 
       const rect = this.canvas.getBoundingClientRect();
@@ -81,9 +85,10 @@ export class InputManager {
       }
 
       this.handlers.onAction();
-    });
+    };
+    this.canvas.addEventListener('pointerdown', this.onPointerDown);
 
-    this.canvas.addEventListener('pointermove', (e: PointerEvent) => {
+    this.onPointerMove = (e: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
       const clientX = e.clientX - rect.left, clientY = e.clientY - rect.top;
       const isTitleOrOver = !!this.handlers.isTitleOrGameOver?.();
@@ -101,11 +106,11 @@ export class InputManager {
       const isGd = !!this.handlers.isGuideHover?.(clientX, clientY);
 
       this.canvas.style.cursor = isRetry || isFs || isAuthor || isInstall || isOver || isSet || isGd ? 'pointer' : 'default';
-    });
+    };
+    this.canvas.addEventListener('pointermove', this.onPointerMove);
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
 
-    this.canvas.addEventListener('contextmenu', (e: MouseEvent) => e.preventDefault());
-
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
+    this.onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const inPoseEditor = !!this.handlers.isPoseEditorActive?.();
@@ -158,6 +163,14 @@ export class InputManager {
           this.handlers.onNudgeTarget(dx, dy, dw, dh);
         }
       }
-    });
+    };
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  public dispose(): void {
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
+    window.removeEventListener('keydown', this.onKeyDown);
   }
 }

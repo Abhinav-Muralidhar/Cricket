@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.ts';
 import { load3DAssets, instantiateCharacter } from './model-loader.ts';
+import { disposeSharedToonResources } from './toon-material.ts';
 import { CharacterController3D } from './character-controller.ts';
 import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS } from './profile.ts';
 import { Characters3DDebugger } from './characters3d-debug.ts';
@@ -232,4 +233,15 @@ export class Characters3DManager {
   public handleDebugKey(code: string): boolean { return this.dbg.handleKey(code, this.characters); }
   public cycleDebugCharacter(): void { this.dbg.cycleCharacter(); }
   public nudgeDebugCharacter(dx: number, dy: number, dYaw: number): void { this.dbg.nudge(dx, dy, dYaw, this.characters); }
+
+  public dispose(): void {
+    this.isReady = false;
+    this.shouldAutoRotate = undefined;
+    this.characters.forEach((char) => char.dispose());
+    this.characters.clear();
+    this.scene.clear();
+    disposeSharedToonResources();
+    this.renderer?.dispose();
+    this.renderer = null;
+  }
 }

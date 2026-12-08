@@ -17,6 +17,15 @@ export class CharacterController3D {
   public isBatter: boolean;
   private currentAction: THREE.AnimationAction | null = null;
   private onFinishedCallback: (() => void) | null = null;
+  private readonly onMixerFinished = () => {
+    if (this.onFinishedCallback) {
+      const cb = this.onFinishedCallback;
+      this.onFinishedCallback = null;
+      cb();
+    } else if (this.currentActionName !== 'idle') {
+      this.playIdle();
+    }
+  };
 
   constructor(
     instance: LoadedCharacterInstance,
@@ -30,17 +39,7 @@ export class CharacterController3D {
     this.isBatter = options.isBatter ?? false;
 
     this.applyTransform();
-
-    // Listen for one-shot clip completions to return to idle
-    this.instance.mixer.addEventListener('finished', () => {
-      if (this.onFinishedCallback) {
-        const cb = this.onFinishedCallback;
-        this.onFinishedCallback = null;
-        cb();
-      } else if (this.currentActionName !== 'idle') {
-        this.playIdle();
-      }
-    });
+    this.instance.mixer.addEventListener('finished', this.onMixerFinished);
   }
 
   public applyTransform(depthScale = 1.0): void {
@@ -204,5 +203,26 @@ export class CharacterController3D {
 
   public update(dt: number): void {
     this.instance.mixer.update(dt);
+  }
+
+  public dispose(): void {
+    this.instance.mixer.removeEventListener('finished', this.onMixerFinished);
+    this.instance.mixer.stopAllAction();
+    this.instance.mixer.uncacheRoot(this.group);
+    this.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry?.dispose();
+      const tex = mesh.userData.texture as THREE.Texture | undefined;
+      tex?.dispose();
+      const origMap = mesh.userData.origMap as THREE.Texture | undefined;
+      origMap?.dispose();
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        (m as THREE.MeshBasicMaterial)?.map?.dispose();
+        m?.dispose();
+      });
+    });
+    this.group.parent?.remove(this.group);
   }
 }
