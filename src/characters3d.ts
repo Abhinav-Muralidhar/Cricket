@@ -9,7 +9,7 @@ import { load3DAssets, instantiateCharacter } from './model-loader.ts';
 import { disposeSharedToonResources } from './toon-material.ts';
 import { CharacterController3D } from './character-controller.ts';
 import { getStoredProfile, applyProfileTo3D, type BatterProfile, JERSEY_PRESETS } from './profile.ts';
-import { Characters3DDebugger } from './characters3d-debug.ts';
+import type { Characters3DDebugger } from './characters3d-debug.ts';
 import { BattingFootworkController } from './batting-strokes.ts';
 import { BowlerBallAttachment } from './bowler-ball.ts';
 import type { CameraViewport } from './render.ts';
@@ -33,7 +33,7 @@ export class Characters3DManager {
   private bowlerRunStartX = 0;
   private bowlerBall = new BowlerBallAttachment();
   private footwork = new BattingFootworkController();
-  private dbg = new Characters3DDebugger();
+  private dbg: Characters3DDebugger | null = null;
   private lastW = 0;
   private lastH = 0;
   private lastDpr = 0;
@@ -166,18 +166,11 @@ export class Characters3DManager {
   }
 
   private syncGameState(state: GameState): void {
-    const batter = this.characters.get('batter');
-    const bowler = this.characters.get('bowler');
-
+    const batter = this.characters.get('batter'), bowler = this.characters.get('bowler');
     if (state.state === 'BOWLING') {
-      if (this.prevStateKind !== 'BOWLING') {
-        bowler?.playRun();
-        batter?.playStance();
-        this.footwork.resetFootwork();
-      }
+      if (this.prevStateKind !== 'BOWLING') { bowler?.playRun(); batter?.playStance(); this.footwork.resetFootwork(); }
       if (!state.isSwinging && batter && batter.currentActionName !== 'battingStance' && batter.currentActionName !== 'swing') {
-        batter.playStance();
-        this.footwork.resetFootwork();
+        batter.playStance(); this.footwork.resetFootwork();
       }
       if (state.bowlerPhase === 'RUN_UP' && bowler) {
         const t = Math.min(1, state.bowlerTimer / 0.55);
@@ -189,30 +182,19 @@ export class Characters3DManager {
     } else if (this.prevStateKind === 'BOWLING') {
       bowler?.setPosition(CONFIG.layout.bowler.x, CONFIG.layout.bowler.y, 0); bowler?.playIdle(false);
     }
-
     if (state.isSwinging && !this.prevIsSwinging) {
       const cfg = this.footwork.triggerStroke(state.lastResult?.outcome, state.lastResult?.timingRating);
       batter?.playSwing(cfg.startOffset, cfg.timeScale, cfg.clipName);
     }
-
     if ((state.state === 'RESULT' || state.state === 'GAME_OVER') && state.lastResult && this.prevStateKind !== 'RESULT' && this.prevStateKind !== 'GAME_OVER') {
-      const outcome = state.lastResult.outcome;
-      if (state.milestonePopup?.active) {
-        batter?.playCheer();
-      } else if (outcome === 'MISS' || outcome === 'BOWLED') {
-        batter?.playDefeated(); bowler?.playCheer();
-      } else if (outcome === 'SIX' || outcome === 'FOUR') {
-        batter?.playCheer(); bowler?.playIdle(false);
-      } else if (outcome === 'WINDOW' || outcome === 'CAR_GLASS' || outcome === 'SCOOTER' || outcome === 'AC_UNIT' || outcome === 'NEWSPAPER') {
-        batter?.playDefeated(); bowler?.playIdle(false);
-      } else {
-        batter?.playStance(); bowler?.playIdle(false);
-      }
+      const o = state.lastResult.outcome;
+      if (state.milestonePopup?.active) batter?.playCheer();
+      else if (o === 'MISS' || o === 'BOWLED') { batter?.playDefeated(); bowler?.playCheer(); }
+      else if (o === 'SIX' || o === 'FOUR') { batter?.playCheer(); bowler?.playIdle(false); }
+      else if (o === 'WINDOW' || o === 'CAR_GLASS' || o === 'SCOOTER' || o === 'AC_UNIT' || o === 'NEWSPAPER') { batter?.playDefeated(); bowler?.playIdle(false); }
+      else { batter?.playStance(); bowler?.playIdle(false); }
     }
-
-    this.prevStateKind = state.state;
-    this.prevBowlerPhase = state.bowlerPhase;
-    this.prevIsSwinging = state.isSwinging;
+    this.prevStateKind = state.state; this.prevBowlerPhase = state.bowlerPhase; this.prevIsSwinging = state.isSwinging;
   }
 
   public render(cam: CameraViewport, shakeOffset?: { x: number; y: number }): void {
@@ -229,10 +211,16 @@ export class Characters3DManager {
     this.renderer.render(this.scene, this.camera);
   }
 
-  public get selectedDebugChar(): string { return this.dbg.selectedChar; }
-  public handleDebugKey(code: string): boolean { return this.dbg.handleKey(code, this.characters); }
-  public cycleDebugCharacter(): void { this.dbg.cycleCharacter(); }
-  public nudgeDebugCharacter(dx: number, dy: number, dYaw: number): void { this.dbg.nudge(dx, dy, dYaw, this.characters); }
+  public async enableDebugMode(): Promise<void> {
+    if (typeof window === 'undefined' || (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1')) return;
+    if (!this.dbg) this.dbg = new (await import('./characters3d-debug.ts')).Characters3DDebugger();
+    console.log(`[DEBUG MODE ON] Selected: ${this.dbg.selectedChar.toUpperCase()}`);
+  }
+
+  public get selectedDebugChar(): string { return this.dbg?.selectedChar ?? 'batter'; }
+  public handleDebugKey(code: string): boolean { return this.dbg ? this.dbg.handleKey(code, this.characters) : false; }
+  public cycleDebugCharacter(): void { this.dbg?.cycleCharacter(); }
+  public nudgeDebugCharacter(dx: number, dy: number, dYaw: number): void { this.dbg?.nudge(dx, dy, dYaw, this.characters); }
 
   public dispose(): void {
     this.isReady = false;

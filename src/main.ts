@@ -13,7 +13,7 @@ import { renderGame, computeCamera, type CameraViewport } from './render.ts';
 import { loadBackgroundImage, getBgDimensions } from './background.ts';
 import { updateDerivedLayout, nudgeDerivedTarget } from './layout.ts';
 import { InputManager } from './input.ts';
-import { PoseEditor } from './pose-editor.ts';
+import type { PoseEditor } from './pose-editor.ts';
 import type { HitTargetKey } from './types.ts';
 import { initAudio, toggleAudioMute } from './audio.ts';
 import { handleSettingsPointer, handleGuidePointer, getSettingsLayout } from './settings.ts';
@@ -46,7 +46,8 @@ function initGame(): void {
   const characters3D = new Characters3DManager(threeCanvas);
 
   const state = createInitialState();
-  const poseEditor = new PoseEditor(state);
+  const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  let poseEditor: PoseEditor | null = null;
   const dressingRoom = new DressingRoom(
     characters3D,
     () => {
@@ -116,12 +117,9 @@ function initGame(): void {
       return cx >= btnX && cx <= btnX + btnW && cy >= btnY && cy <= btnY + btnH;
     },
     onDebugToggle: () => {
-      const isAllowed = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-      if (!isAllowed) return;
+      if (!isLocalhost) return;
       state.debugMode = !state.debugMode;
-      if (state.debugMode) {
-        console.log(`[DEBUG MODE ON] Selected: ${characters3D.selectedDebugChar.toUpperCase()}`);
-      }
+      if (state.debugMode) void characters3D.enableDebugMode();
     },
     onPreviewToggle: () => cycleBatterPreviewClip(state),
     onCycleTarget: () => {
@@ -135,12 +133,13 @@ function initGame(): void {
       nudgeDerivedTarget(state.selectedHitTarget, dx, dy, dw, dh);
     },
     onTogglePoseEditor: () => {
-      if (!state.debugMode && !poseEditor.isOpen()) return;
-      poseEditor.toggle();
+      if (!isLocalhost || (!state.debugMode && !poseEditor?.isOpen())) return;
+      if (poseEditor) poseEditor.toggle();
+      else void import('./pose-editor.ts').then(({ PoseEditor }) => { poseEditor = new PoseEditor(state); poseEditor.open(); });
     },
-    onCycleEditorCharacter: () => poseEditor.cycleCharacter(),
-    onStepKeyframe: (dir) => poseEditor.stepKeyframe(dir),
-    isPoseEditorActive: () => poseEditor.isOpen(),
+    onCycleEditorCharacter: () => poseEditor?.cycleCharacter(),
+    onStepKeyframe: (dir) => poseEditor?.stepKeyframe(dir),
+    isPoseEditorActive: () => !!poseEditor?.isOpen(),
     onDebugKey: (code: string) => (state.debugMode && CONFIG.use3DCharacters ? characters3D.handleDebugKey(code) : false),
     onCycle3DCharacter: () => characters3D.cycleDebugCharacter(),
     onNudge3DCharacter: (dx, dy, dYaw) => characters3D.nudgeDebugCharacter(dx, dy, dYaw),
@@ -215,7 +214,7 @@ function initGame(): void {
     const dt = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
 
-    if (poseEditor.isOpen()) {
+    if (poseEditor?.isOpen()) {
       poseEditor.update(dt);
       poseEditor.render(hudCtx!, camera);
     } else {
