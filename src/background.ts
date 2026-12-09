@@ -11,10 +11,6 @@ let bgImage: HTMLImageElement | null = null;
 let wiresImage: HTMLImageElement | null = null;
 let isLoaded = false;
 
-export function isBackgroundLoaded(): boolean {
-  return isLoaded;
-}
-
 export function loadBackgroundImage(onLoad?: () => void): void {
   if (bgImage) return;
   bgImage = new Image();

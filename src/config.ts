@@ -3,42 +3,17 @@
  */
 
 export const PALETTE = {
-  // Sky & atmosphere
-  skyTop: '#F76B5C',
   skyBottom: '#FFB26B',
-  skyGlow: '#FFE29A',
-  cloud: 'rgba(255, 230, 205, 0.45)',
-
-  // Street & Ground
   asphalt: '#3B3F4A',
-  asphaltDark: '#2C3039',
-  asphaltLight: '#4B505D',
   roadLines: '#E8DCC0',
-  kerbYellow: '#F2C14E',
-  kerbBlack: '#1E1E24',
   shadow: 'rgba(0, 0, 0, 0.22)',
-
-  // Buildings (Varied Indian lane colors + trims)
-  buildingA: '#F2C14E', buildingATrim: '#C98F2B',
-  buildingB: '#4A7FB5', buildingBTrim: '#2F5580',
-  peach: '#E9A27B', peachTrim: '#C87850',
-  mint: '#8FC1A9', mintTrim: '#5A947A',
-  fadedPink: '#D98FA0', pinkTrim: '#B46476',
-  buildingCream: '#EBD9B0', creamTrim: '#C6B282',
-  brick: '#A85C4A', brickTrim: '#7B3828',
-
-  distantSkyline: '#7D98B2',
-  distantSkylineTrim: '#68829B',
-
-  leafGreen: '#4D7C52',
-  leafGreenDark: '#335837',
-  treeBark: '#543D2B',
-
+  buildingA: '#F2C14E',
+  buildingB: '#4A7FB5',
+  mint: '#8FC1A9',
   ball: '#D62828',
   wicketWood: '#8B5E3C',
   outlines: '#1E1E24',
   cream: '#F5E9CF',
-  plasticBlue: '#2563EB',
 } as const;
 
 export type Palette = typeof PALETTE;
@@ -83,22 +58,14 @@ export interface DeliveryConfig {
 export interface GameConfig {
   world: { width: number; height: number; minVisibleWidth: number; maxVisibleWidth: number; actionCenterX: number };
   bg: { src: string; scale: number; offsetY: number };
-  street: { buildingsY: number; footpathY: number; kerbY: number; streetY: number; groundY: number };
+  street: { groundY: number };
   layout: {
-    skyline: { y: number };
-    buildingA: { x: number; y: number; width: number; height: number };
     window: { x: number; y: number; width: number; height: number };
     acUnit: { x: number; y: number; width: number; height: number };
     newspaper: { x: number; y: number; width: number; height: number };
     car: { x: number; y: number; width: number; height: number };
     scooter: { x: number; y: number; width: number; height: number };
-    electricPole: { x: number; y: number; width: number; height: number };
     wicket: { x: number; y: number; width: number; height: number };
-    cricketBag: { x: number; y: number };
-    strayDog: { x: number; y: number };
-    thela: { x: number; y: number; width: number; height: number };
-    cow: { x: number; y: number; width: number; height: number };
-    tree: { x: number; y: number };
     batter: { x: number; y: number };
     bowler: { x: number; y: number };
     fielder1: { x: number; y: number };
@@ -141,22 +108,14 @@ export type DeepReadonly<T> = { readonly [K in keyof T]: T[K] extends object ? D
 export const CONFIG: DeepReadonly<GameConfig> = {
   world: { width: 1600, height: 800, minVisibleWidth: 1080, maxVisibleWidth: 1600, actionCenterX: 800 },
   bg: { src: '/bg.jpg', scale: 1.0, offsetY: -70 },
-  street: { buildingsY: 110, footpathY: 496, kerbY: 536, streetY: 544, groundY: 660 },
+  street: { groundY: 660 },
   layout: {
-    skyline: { y: 155 },
-    buildingA: { x: 340, y: 110, width: 290, height: 386 },
     window: { x: 1070, y: 110, width: 100, height: 110 },
     acUnit: { x: 1045, y: 285, width: 58, height: 46 },
     newspaper: { x: 630, y: 275, width: 55, height: 50 },
     car: { x: 1380, y: 580, width: 165, height: 50 },
     scooter: { x: 10, y: 580, width: 140, height: 110 },
-    electricPole: { x: 645, y: 40, width: 16, height: 504 },
-    tree: { x: 1400, y: 70 },
-    thela: { x: 180, y: 640, width: 120, height: 80 },
-    cow: { x: 1340, y: 580, width: 130, height: 95 },
     wicket: { x: 280, y: 690, width: 28, height: 90 },
-    cricketBag: { x: 220, y: 690 },
-    strayDog: { x: 730, y: 720 },
     batter: { x: 410, y: 690 },
     bowler: { x: 1280, y: 690 },
     fielder1: { x: 680, y: 735 },
