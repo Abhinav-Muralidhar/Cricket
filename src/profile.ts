@@ -102,14 +102,14 @@ export function getStoredProfile(): BatterProfile {
         };
       }
     }
-  } catch { }
+  } catch { /* ignore storage errors */ }
   return { ...DEFAULT_PROFILE };
 }
 
 export function saveStoredProfile(p: BatterProfile): void {
   try {
     localStorage.setItem(STORAGE_KEYS[0], JSON.stringify(p));
-  } catch { }
+  } catch { /* ignore storage errors */ }
 }
 
 export function createJerseyBackBadge(name: string, num: number): THREE.Mesh {

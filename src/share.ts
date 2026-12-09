@@ -96,7 +96,7 @@ export async function shareGame(state: GameState): Promise<void> {
       document.execCommand('copy'); document.body.removeChild(ta);
     }
     copiedToastUntil = Date.now() + 1800;
-  } catch { }
+  } catch { /* ignore clipboard errors */ }
 }
 
 export function handleGameOverClick(

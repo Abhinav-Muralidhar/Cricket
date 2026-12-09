@@ -20,7 +20,7 @@ export function getStoredAssist(): boolean {
 }
 
 export function setStoredAssist(val: boolean): void {
-  try { localStorage.setItem(ASSIST_KEY, val ? 'true' : 'false'); } catch {}
+  try { localStorage.setItem(ASSIST_KEY, val ? 'true' : 'false'); } catch { /* ignore storage errors */ }
 }
 
 export function isFirstGuideDone(): boolean {
@@ -28,7 +28,7 @@ export function isFirstGuideDone(): boolean {
 }
 
 export function setFirstGuideDone(): void {
-  try { localStorage.setItem(FIRST_GUIDE_KEY, 'true'); } catch {}
+  try { localStorage.setItem(FIRST_GUIDE_KEY, 'true'); } catch { /* ignore storage errors */ }
 }
 
 export function isAssistHintShown(): boolean {
@@ -36,7 +36,7 @@ export function isAssistHintShown(): boolean {
 }
 
 export function setAssistHintShown(): void {
-  try { localStorage.setItem(ASSIST_HINT_KEY, 'true'); } catch {}
+  try { localStorage.setItem(ASSIST_HINT_KEY, 'true'); } catch { /* ignore storage errors */ }
 }
 
 export function getSettingsLayout(camWidth: number, camHeight: number) {

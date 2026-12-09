@@ -173,8 +173,8 @@ export function drawSky(ctx: CanvasRenderingContext2D, rawDt = 0): void {
     const cycle = (timeSec + b.glideOffset) % 5.6;
     const isFlapping = cycle < 3.2;
 
-    let tipY = -2.5;
-    let bobY = 0;
+    let tipY: number;
+    let bobY: number;
 
     if (isFlapping && !reducedMotion) {
       const flap = Math.sin(timeSec * b.flapSpeed + b.flapPhase);
