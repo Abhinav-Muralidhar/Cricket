@@ -13,25 +13,28 @@ A browser-based Indian street cricket game built with TypeScript, Canvas 2D, Thr
 ## Features and Gameplay Mechanics
 
 ### Core Features
-* **Timing-Based Batting**: Swing timing relative to the sweet spot determines whether a shot is a six, four, single, or hazard hit.
-* **Balls Faced Tracking**: The HUD and milestone cards display total balls faced alongside the current score.
-* **Milestone Overlays**: Popups appear when score crosses 50, 100, 150, 200, up to 450+ with audio fanfare and confetti.
-* **3-Ball Life System**: Players start with 3 lives; hitting a hazard or getting bowled costs 1 life, and losing all 3 ends the game.
+* **Timing-Based Batting**: Swing timing relative to the sweet spot determines every outcome — **Six (6)**, **Four (4)**, **Three (3)**, **Two (2)**, **Single (1)**, **Dot (0)**, **Lucky Edge (4)**, or a **Hazard** hit.
+* **Delivery Variety & Speed Scaling**: Starts with standard deliveries and introduces **Full Toss**, **Yorker**, and **Slower** balls from ball 5 onward, with progressive pace increases.
+* **Balls Faced & High Score Tracking**: Live HUD, persistent `localStorage` best score, and shareable Game Over scorecards.
+* **Milestone Overlays**: Celebratory popups appear at 50, 100, 150, 200, up to 450+ runs with fanfare audio and confetti.
+* **Dressing Room & Assist Mode**: Customize the batter's look and jersey in the Profile & Closet (`👤`), toggle Timing Assist (`⚙`) to preview delivery types, or install as a PWA.
+* **3-Life System**: Players start with 3 lives; hitting a neighborhood hazard or getting bowled costs 1 life, and losing all 3 ends the innings.
 
 ### Hazards and Targets
-* **Parked Car**: Hit on a late swing; plays glass break and car alarm audio, awards 0 runs, and deducts 1 life.
-* **AC Unit**: Hit on an early sliced drive; awards 0 runs and deducts 1 life.
+* **Window**: Hit on a very early lofted shot; shatters glass audio, awards 0 runs, and deducts 1 life.
+* **AC Unit**: Hit on an early sliced drive; triggers sparks, awards 0 runs, and deducts 1 life.
 * **Newspaper Uncle**: Hit on an early pop-up to the balcony; awards 0 runs and deducts 1 life.
-* **Wicket**: Ball passes the batter and crosses the wicket line; plays stump timber clatter audio, awards 0 runs, and deducts 1 life.
+* **Parked Car**: Hit on a late slash/edge; plays glass break and car alarm audio, awards 0 runs, and deducts 1 life.
+* **Wicket**: Ball passes the batter and hits the stumps; sends bails flying with timber clatter audio, awards 0 runs, and deducts 1 life.
 
 ---
 
 ## How It Works
 
-* **Layer 1 (Canvas 2D)**: Static 2D illustrated street background.
-* **Layer 2 (Three.js WebGL)**: 3D animated character meshes with custom toon shading.
-* **Layer 3 (Canvas 2D)**: Parabolic ball trajectory, particle effects, and screen-space HUD overlays.
-* **Audio**: all sound effects and ambience are synthesised at runtime with the Web Audio API, with no audio files.
+* **Layer 1 (Canvas 2D)**: Illustrated street background composited with animated sky clouds/birds, overhead wires, and atmospheric sunbeam grading.
+* **Layer 2 (Three.js WebGL)**: 3D Mixamo batter and bowler meshes with custom matte toon shading, rim lighting, and inverted-hull outlines.
+* **Layer 3 (Canvas 2D)**: Wickets, stitched leather ball physics and trail, impact shockwaves/sparks, and screen-space HUD overlays.
+* **Audio**: Sound effects and Indian street ambience (birds and traffic horns) are synthesized at runtime with the Web Audio API — no audio files required.
 
 ---
 
@@ -49,21 +52,21 @@ A browser-based Indian street cricket game built with TypeScript, Canvas 2D, Thr
 
 ## Asset Pipeline
 
-Mixamo FBX files with 4K embedded textures were converted to GLB, textures resized and recompressed, and geometry meshopt-compressed.
-All nine animation takes were consolidated into a single skeleton file (`anims.glb`).
-`public/models` totals 13.81 MB: three character files (batter 4.7 MB, bowler 4.0 MB, fielder 4.0 MB, each mesh plus one 1024px texture) and one shared animation file (1.1 MB).
+Mixamo FBX files with 4K embedded textures were converted to GLB, textures resized and recompressed, and geometry meshopt-compressed via [scripts/optimize-models.mjs](./scripts/optimize-models.mjs).
+Animation takes were consolidated into a single shared file (`anims.glb`).
+`public/models` totals **9.80 MB**: two character models (`batter.glb` 4.7 MB, `bowler.glb` 4.0 MB) and one shared animation file (`anims.glb` 1.1 MB).
 
 ---
 
 ## Tech Stack
 
-* TypeScript
-* Vite
+* TypeScript (strict mode)
+* Vite (with manual `three` vendor chunk splitting)
 * Three.js
 * Canvas 2D
 * Web Audio API
-* glTF-Transform and Meshoptimizer
-* Vercel
+* ESLint & Vitest
+* GitHub Actions CI & Vercel
 
 ---
 
@@ -91,11 +94,13 @@ npm run dev
 ```
 Open `http://localhost:5173` in your browser.
 
-### Production Build
+### Lint, Test & Build
 ```bash
-npm run build
+npx tsc --noEmit   # Typecheck
+npm run lint       # ESLint (src/)
+npm test           # Vitest unit tests
+npm run build      # Typecheck + production bundle into dist/
 ```
-Typechecks with `tsc` and compiles an optimized bundle into `dist/`.
 
 ---
 
